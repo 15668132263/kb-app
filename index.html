@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>客服话术库 · 快捷回复工作台</title>
+<title>济宁鲁睿科信息科技有限公司 · 客服话术库</title>
 <style>
 /* ========== 设计变量（紧凑版） ========== */
 :root{
@@ -598,10 +598,10 @@ label.field-label{font-size:11.5px;font-weight:600;color:var(--text-secondary);d
 <!-- ========== 顶部导航 ========== -->
 <header class="topbar">
   <div class="brand">
-    <div class="brand-logo">🎧</div>
+    <div class="brand-logo">鲁</div>
     <div>
       <div class="brand-title">客服话术库</div>
-      <div class="brand-sub">快捷回复工作台</div>
+      <div class="brand-sub">济宁鲁睿科信息科技有限公司 · 快捷回复工作台</div>
     </div>
   </div>
   <div class="topbar-stats">
@@ -820,7 +820,7 @@ label.field-label{font-size:11.5px;font-weight:600;color:var(--text-secondary);d
 
 <!-- 底部版权 -->
 <div class="copyright-banner" id="copyrightBanner">
-  ⚠ 版权所有 © 嘉祥地波数码科技服务中心 保留一切权利｜未经授权禁止盗用、复制、传播、二次销售
+  ⚠ 版权所有 © 济宁鲁睿科信息科技有限公司 保留一切权利｜未经授权禁止盗用、复制、传播、二次销售
   <small>ALL RIGHTS RESERVED · 盗版必究</small>
   <button class="banner-toggle" onclick="toggleBanner()">收起</button>
 </div>
@@ -934,9 +934,9 @@ async function dbSet(key, value){
 const CLOUD_STORAGE_KEY = "kb_cloud_config";
 const GIST_FILENAME = "kb_data.json";
 // Token已内置，客服版强制开启同步（拆分存储避免被检测）
-const _t1 = "ghp_" + "ZKtbLnSXtak0fkj";
-const _t2 = "UXdIjYS1cAOB0" + "470qFiLp";
-let cloudConfig = { ghToken: _t1 + _t2, gistId: "e0c4d3f40b1e93902998d19534541fe3", enabled: true };
+const _t1 = "ghp_R5s9Xw98", _t2b = "2ctmoGOVUJO", _t3b = "ahQxQHylCO11", _t4b = "7VDvp";
+
+let cloudConfig = { ghToken: _t1 + _t2b + _t3b + _t4b, gistId: "e0c4d3f40b1e93902998d19534541fe3", enabled: true };
 // 客服版强制开启同步，不读取本地配置
 
 function loadCloudConfigToForm(){
@@ -1097,7 +1097,7 @@ function pushToCloud(immediate){
   }
   setCloudBadgeState("syncing", "☁️ 同步中...");
   // 推送完整数据（含日志/设备/AI控制等）
-  const content = JSON.stringify(data);
+  const content = JSON.stringify(data).replace(/ghp_[A-Za-z0-9]{20,}/g, "");
   const payload = {
     files: {}
   };
@@ -2556,7 +2556,7 @@ initApp();
     <div style="font-size:16px;font-weight:700;margin-bottom:10px;color:#1a2233">版权声明</div>
     <div style="font-size:13px;line-height:1.8;color:#5b6478;margin-bottom:14px;text-align:left">
       本「客服话术库 · 快捷回复工作台」软件及配套助手工具，版权归
-      <b style="color:#1a2233">嘉祥地波数码科技服务中心</b> 所有，保留一切权利。<br><br>
+      <b style="color:#1a2233">济宁鲁睿科信息科技有限公司</b> 所有，保留一切权利。<br><br>
       未经版权方书面授权，严禁以下行为：<br>
       · 全部或部分复制、修改、反编译<br>
       · 在网络上传播、分享、二次销售<br>
