@@ -408,6 +408,37 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   .save-hint{max-width:100%;order:6;margin-left:0;font-size:11px;white-space:normal}
   .topbar-right .btn{padding:0 8px}
 }
+/* SECTION: 坐席看板 & 报税 */
+.seat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px}
+.seat-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 10px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;min-width:0;transition:.15s}
+.seat-card:hover{border-color:#bcd0f7;box-shadow:0 1px 2px rgba(20,32,60,.06),0 10px 26px rgba(47,107,255,.10)}
+.seat-card.empty-seat{background:#fbfcfe;border-style:dashed}
+.seat-hd{display:flex;align-items:center;gap:6px}
+.seat-no{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#2f6bff,#12a0c9);color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.seat-card.empty-seat .seat-no{background:#e6ecf6;color:#8c97a8}
+.seat-hd .nm{font-size:12.5px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat-hd .cnt{margin-left:auto;font-size:11px;color:var(--muted)}
+.seat-acc{display:flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 5px;border-radius:6px;background:#f7f9fd;cursor:pointer;border:1px solid transparent}
+.seat-acc:hover{background:var(--accent-soft);border-color:#cddcfb}
+.seat-acc .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+.seat-acc .p{color:var(--muted);font-size:10.5px;flex:0 0 auto}
+.seat-empty-txt{font-size:11.5px;color:#a3adbe;padding:4px 2px}
+.tax-num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tax-total td{background:#f7faff;font-weight:700}
+.tax-warn{background:#fff9ec;border:1px solid #f5e0ae;border-radius:10px;padding:8px 10px;font-size:12px;color:#8a6100;line-height:1.7}
+.tax-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.tax-cfg .f{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted)}
+.tax-cfg input,.tax-cfg select{border:1px solid var(--line-strong);border-radius:8px;padding:6px 8px;font-size:13px;color:var(--text);background:#fff;min-height:32px}
+.subtabs{display:flex;gap:4px;margin-bottom:9px;background:#eef2f9;padding:3px;border-radius:9px;width:100%;max-width:420px}
+.subtabs button{flex:1;border:0;background:transparent;font-size:12.5px;color:var(--muted);padding:5px 0;border-radius:7px;cursor:pointer;font-weight:600}
+.subtabs button.on{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(15,23,42,.1)}
+@media (max-width:820px){
+  .seat-grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:7px}
+  .seat-card{padding:7px 8px}
+  .tax-cfg{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+  .tax-cfg input,.tax-cfg select{font-size:13px;padding:5px 6px}
+  .tax-warn{font-size:11.5px}
+}
 </style>
 </head>
 <body>
@@ -454,8 +485,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
 
-<script>
-/* ===== 云端同步适配层（登录 / 注册 + GitHub Gist 同步）=====
+<script>/* ===== 云端同步适配层（登录 / 注册 + GitHub Gist 同步）=====
    - 打开页面先过登录；登录后本设备记住，不用每次输
    - 账号：内置管理员 lxw888999，其他人可用「注册」自助开通（注册码 = 管理员密码）
    - 账号表存在同一个 Gist 的第二个文件里，密码只存 SHA-256 摘要
@@ -743,8 +773,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   function start() { if (!logged()) gate(null); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
-})();
-</script>
+})();</script>
 <script>
 /* SECTION: helpers */
 function h(tag, props, kids){
@@ -785,6 +814,20 @@ function stamp(){
 function todayText(){
   var d = new Date();
   return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+/* CSV 下载：二维数组 -> 带 BOM 的 csv（Excel 直接双击不乱码） */
+function downloadCsv(rows, filename){
+  var csv = '\ufeff' + rows.map(function (r) {
+    return r.map(function (c) {
+      var s = String(c === undefined || c === null ? '' : c);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',');
+  }).join('\r\n');
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename || ('导出-' + stamp() + '.csv');
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
 /* SECTION: seed data */
@@ -926,7 +969,7 @@ function seedState(){
       bankCard: r[7], withdrawPhone: r[8], alipay: r[9], workstation: r[10],
       note: '',
       accounts: (r[11] || []).map(function (a) {
-        return { id: uid(), name: a[0], phone: a[1], holder: a[2], email: a[3], realName: a[4], note: '' };
+        return { id: uid(), name: a[0], phone: a[1], holder: a[2], email: a[3], realName: a[4], note: '', seat: '' };
       })
     };
   });
@@ -934,6 +977,8 @@ function seedState(){
     version: 1,
     updatedAt: todayText(),
     shops: shops,
+    sales: [],
+    taxCfg: defaultTaxCfg(),
     devices: [
       { id: uid(), name: '手机 1', brand: '', sim1: '', sim2: '', note: '点右上角编辑，把两张卡的号码填进卡槽' },
       { id: uid(), name: '手机 2', brand: '', sim1: '', sim2: '', note: '' }
@@ -1029,12 +1074,12 @@ function buildCloudPayload(){
       s.regPhone || '', s.withdrawPhone || '', s.idNo || '', s.email || '',
       s.bankCard || '', s.alipay || '', s.workstation || '', s.note || '',
       s.opStatus || '', s.category || '', s.openDate || '', s.deposit || '',
-      s.rating || '', s.serviceProvider || '', s.taxType || ''
+      s.rating || '', s.serviceProvider || '', s.taxType || '', s.shopId || ''
     ]);
     (s.accounts || []).forEach(function (a) {
       accRows.push([
         s.platform || '', s.name || '', a.name || '', a.phone || '',
-        a.holder || '', a.realName || '', slots, a.note || ''
+        a.holder || '', a.realName || '', slots, a.note || '', a.seat || ''
       ]);
     });
   });
@@ -1063,7 +1108,16 @@ function buildCloudPayload(){
     recRows.push([r.date || '', r.platform || '', r.shopName || '', r.sales || '', r.orders || '',
       r.refund || '', r.refundOrders || '', r.adCost || '', r.shipCost || '', r.otherCost || '', r.note || '']);
   });
-  return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows };
+  var saleRows = [COLS.sales.slice()];
+  (state.sales || []).forEach(function (r) {
+    saleRows.push([r.quarter || '', r.entity || '', r.platform || '', r.shopName || '', r.month || '',
+      r.sales || '', r.refund || '', r.coupon || '', r.deduct || '',
+      String(saleActual(r)), r.note || '']);
+  });
+  var cfgRows = [COLS.taxCfg.slice()];
+  var cfg = taxConfig();
+  cfgRows.push([String(cfg.year), String(cfg.startMonth), String(cfg.vatRate), String(cfg.surRate), String(cfg.threshold), String(cfg.seats || 10), '']);
+  return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows, sales: saleRows, taxCfg: cfgRows };
 }
 function depotSlots(shop){
   var out = [];
@@ -1105,7 +1159,7 @@ function applyCloudData(d){
       opStatus: o['运营状态'] || '正常经营', category: o['主营类目'] || '',
       openDate: o['开店时间'] || '', deposit: o['保证金'] || '',
       rating: o['店铺评分'] || '', serviceProvider: o['服务商'] || '',
-      taxType: o['纳税类型'] || ''
+      taxType: o['纳税类型'] || '', shopId: o['店铺ID'] || ''
     };
   });
   var byKey = {};
@@ -1118,7 +1172,7 @@ function applyCloudData(d){
         id: uid(), platform: o['平台'] || '', name: o['店铺名称'] || '',
         entity: '', entityName: '', merchantId: '', idNo: '', regPhone: '',
         withdrawPhone: '', email: '', bankCard: '', alipay: '', workstation: '',
-        note: '', accounts: []
+        note: '', accounts: [], shopId: ''
       };
       shops.push(target);
       byKey[key] = target;
@@ -1126,7 +1180,7 @@ function applyCloudData(d){
     target.accounts.push({
       id: uid(), name: o['子账号'] || '', phone: o['手机号'] || '',
       holder: o['号主'] || '', realName: o['实名'] || '',
-      email: '', note: o['备注'] || ''
+      email: '', note: o['备注'] || '', seat: o['坐席'] || ''
     });
   });
 
@@ -1178,6 +1232,28 @@ function applyCloudData(d){
   state.tickets = tickets;
   state.reminders = reminders;
   state.records = records;
+
+  /* 销售额 / 报税 */
+  state.sales = (rowsToObjects('sales', d.sales || [])).map(function (o) {
+    return {
+      id: uid(), quarter: o['季度'] || '', entity: o['主体'] || '',
+      platform: o['平台'] || '', shopName: o['店铺名称'] || '', month: o['月份'] || '',
+      sales: o['交易收入'] || '', refund: o['退款'] || '', coupon: o['退款退优惠券'] || '',
+      deduct: o['扣款'] || '', note: o['备注'] || ''
+    };
+  });
+  var cfgObj = (rowsToObjects('taxCfg', d.taxCfg || []))[0];
+  if (cfgObj) {
+    state.taxCfg = {
+      year: Number(cfgObj['年份']) || new Date().getFullYear(),
+      startMonth: Number(cfgObj['季度起始月份']) || 1,
+      vatRate: Number(cfgObj['增值税征收率']) || 1,
+      surRate: cfgObj['附加税率'] === '' ? 12 : Number(cfgObj['附加税率']),
+      threshold: cfgObj['季度免税额度'] === '' ? 300000 : Number(cfgObj['季度免税额度']),
+      seats: Number(cfgObj['坐席数']) || 10
+    };
+  }
+
   state.accounts = [];
   state.phoneMeta = state.phoneMeta || {};
 }
@@ -1206,7 +1282,7 @@ function pullCloud(silent){
     })
     .catch(function (e) {
       cloudOn = false;
-      if (!silent) setSyncState('err', '云端暂时连不上（检查网络后刷新）', e.message || '');
+      if (!silent) setSyncState('err', '未连云端（网络或云端钥匙异常）', e.message || '');
       return false;
     });
 }
@@ -1245,12 +1321,14 @@ function pushCloud(){
 
 /* 与云端表格同步用的列顺序 */
 var COLS = {
-  shops: ['平台','店铺名称','主体','注册手机号','提现手机号','证件号','邮箱','绑定银行卡','支付宝','登录工位','备注','运营状态','主营类目','开店时间','保证金','店铺评分','服务商','纳税类型'],
-  accounts: ['平台','店铺名称','子账号','手机号','号主','实名','手机卡槽','备注'],
+  shops: ['平台','店铺名称','主体','注册手机号','提现手机号','证件号','邮箱','绑定银行卡','支付宝','登录工位','备注','运营状态','主营类目','开店时间','保证金','店铺评分','服务商','纳税类型','店铺ID'],
+  accounts: ['平台','店铺名称','子账号','手机号','号主','实名','手机卡槽','备注','坐席'],
   devices: ['手机名称','机型','卡1号码','卡1品牌','卡2号码','卡2品牌','归属人','状态','备注'],
   tickets: ['工单号','平台','店铺名称','工单类型','标题','详细说明','优先级','状态','负责人','提出人','创建时间','完成时间','备注'],
   reminders: ['提醒事项','平台','店铺名称','类别','到期日期','提前天数','负责人','状态','备注'],
-  records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注']
+  records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注'],
+  sales: ['季度','主体','平台','店铺名称','月份','交易收入','退款','退款退优惠券','扣款','实际交易额','备注'],
+  taxCfg: ['年份','季度起始月份','增值税征收率','附加税率','季度免税额度','坐席数','备注']
 };
 
 function loadState(){
@@ -1260,6 +1338,8 @@ function loadState(){
     var obj = JSON.parse(raw);
     if (!obj || !Array.isArray(obj.shops)) return seedState();
     if (!Array.isArray(obj.devices)) obj.devices = [];
+    if (!Array.isArray(obj.sales)) obj.sales = [];
+    if (!obj.taxCfg || typeof obj.taxCfg !== 'object') obj.taxCfg = defaultTaxCfg();
     if (!obj.phoneMeta || typeof obj.phoneMeta !== 'object') obj.phoneMeta = {};
     return obj;
   } catch (e) {
@@ -1413,14 +1493,111 @@ function platformClass(p){
   return 'gray';
 }
 
+/* SECTION: 坐席与销售额 · 通用计算 */
+function defaultTaxCfg(){
+  var now = new Date();
+  var qStart = Math.floor(now.getMonth() / 3) * 3 + 1;
+  return { year: now.getFullYear(), startMonth: qStart, vatRate: 1, surRate: 12, threshold: 300000, seats: 10 };
+}
+function taxConfig(){
+  if (!state || !state.taxCfg) return defaultTaxCfg();
+  var c = state.taxCfg;
+  return {
+    year: Number(c.year) || new Date().getFullYear(),
+    startMonth: Number(c.startMonth) || 1,
+    vatRate: c.vatRate === 0 || c.vatRate ? Number(c.vatRate) : 1,
+    surRate: c.surRate === 0 || c.surRate ? Number(c.surRate) : 12,
+    threshold: c.threshold === 0 || c.threshold ? Number(c.threshold) : 300000,
+    seats: Number(c.seats) || 10
+  };
+}
+function numOf(v){
+  var n = parseFloat(String(v === undefined || v === null ? '' : v).replace(/[^\d.\-]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+function money(v){
+  var n = numOf(v);
+  return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function moneyShort(v){
+  var n = numOf(v);
+  if (Math.abs(n) >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+  return n.toLocaleString('zh-CN');
+}
+/* 实际交易额 = 交易收入 - 退款 - 退优惠券 - 扣款（模板里退款等按负数填，这里也兼容） */
+function saleActual(r){
+  if (!r) return 0;
+  var a = numOf(r.sales) - Math.abs(numOf(r.refund)) - Math.abs(numOf(r.coupon)) - Math.abs(numOf(r.deduct));
+  return Math.round(a * 100) / 100;
+}
+function quarterLabel(cfg){
+  /* 按「季度起始月份」推算：起始月 1/4/7/10 就是 Q1~Q4，其它起始月按顺序编号 */
+  var q = Math.floor(((cfg.startMonth - 1) % 12) / 3) + 1;
+  return cfg.year + '-Q' + q;
+}
+function quarterMonths(cfg){
+  var out = [];
+  for (var i = 0; i < 3; i++) {
+    var m = ((cfg.startMonth - 1 + i) % 12) + 1;
+    out.push(cfg.year + '-' + pad2(m));
+  }
+  return out;
+}
+/* 从 "2026-Q4" 反推三个月份 */
+function monthsOfQuarter(q){
+  var m = /^(\d{4})-Q(\d)$/.exec(String(q || ''));
+  if (!m) return quarterMonths(taxConfig());
+  var y = Number(m[1]);
+  var sm = (Number(m[2]) - 1) * 3 + 1;
+  var out = [];
+  for (var i = 0; i < 3; i++) out.push(y + '-' + pad2(((sm - 1 + i) % 12) + 1));
+  return out;
+}
+/* 坐席：数字工位号，1 起步 */
+function seatOf(a){ return String((a && a.seat) || '').replace(/[^\d]/g, ''); }
+function seatBoard(){
+  var map = {};
+  var unassigned = [];
+  var rows = allAccountRows();
+  rows.forEach(function (r) {
+    var s = seatOf(r.acc);
+    if (!s) { unassigned.push(r); return; }
+    if (!map[s]) map[s] = [];
+    map[s].push(r);
+  });
+  var nums = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+  var max = nums.length ? nums[nums.length - 1] : 0;
+  var total = Math.max(max, taxConfig().seats || 0, 1);
+  var seats = [];
+  for (var i = 1; i <= total; i++) seats.push({ no: i, rows: map[String(i)] || [] });
+  /* 冲突：同一手机号出现在不同坐席 */
+  var byPhone = {};
+  rows.forEach(function (r) {
+    var p = normPhone(r.acc.phone);
+    if (!p || !seatOf(r.acc)) return;
+    if (!byPhone[p]) byPhone[p] = {};
+    byPhone[p][seatOf(r.acc)] = 1;
+  });
+  var conflicts = Object.keys(byPhone).filter(function (p) { return Object.keys(byPhone[p]).length > 1; });
+  return { seats: seats, unassigned: unassigned, conflicts: conflicts, used: nums.length, total: total, byPhone: byPhone };
+}
+function accountUsageBySeat(seatNo){
+  var out = [];
+  allAccountRows().forEach(function (r) { if (seatOf(r.acc) === String(seatNo)) out.push(r); });
+  return out;
+}
+
 /* SECTION: nav */
 var VIEWS = [
   { id: 'overview', label: '总览' },
   { id: 'shops', label: '店群' },
   { id: 'accounts', label: '子账号' },
+  { id: 'seats', label: '坐席' },
   { id: 'tickets', label: '工单' },
   { id: 'reminders', label: '到期提醒' },
   { id: 'records', label: '经营台账' },
+  { id: 'sales', label: '销售额' },
+  { id: 'tax', label: '报税' },
   { id: 'devices', label: '手机与卡' },
   { id: 'phones', label: '号码台账' },
   { id: 'backup', label: '备份与导出' }
@@ -1460,9 +1637,12 @@ function render(){
   if (view === 'overview') renderOverview(main);
   else if (view === 'shops') renderShops(main);
   else if (view === 'accounts') renderAccounts(main);
+  else if (view === 'seats') renderSeats(main);
   else if (view === 'tickets') renderTickets(main);
   else if (view === 'reminders') renderReminders(main);
   else if (view === 'records') renderRecords(main);
+  else if (view === 'sales') renderSales(main);
+  else if (view === 'tax') renderTax(main);
   else if (view === 'devices') renderDevices(main);
   else if (view === 'phones') renderPhones(main);
   else if (view === 'backup') renderBackup(main);
@@ -1493,10 +1673,16 @@ function renderOverview(main){
 
   /* 关键数字 */
   var grid = h('div', { class: 'stat-grid' });
+  var sb0 = seatBoard();
+  var qRows0 = (state.sales || []).filter(function (r) { return (r.quarter || '') === quarterLabel(taxConfig()); });
+  var qActual0 = 0;
+  qRows0.forEach(function (r) { qActual0 += saleActual(r); });
   [
     ['店铺总数', state.shops.length, '家', 'shops'],
     ['子账号', accRows.length, '个', 'accounts'],
+    ['坐席已用', sb0.used, '/ ' + sb0.total, 'seats'],
     ['经营主体', entities().length, '个', 'shops'],
+    ['本季实际交易额', moneyShort(qActual0), '元', 'tax'],
     ['号码总数', phoneKeys.length, '个', 'phones'],
     ['手机设备', state.devices.length, '台', 'devices']
   ].forEach(function (x) {
@@ -1553,6 +1739,9 @@ function renderOverview(main){
   noRegShops.length && todoCount++;
   unassignedPhones.length && todoCount++;
   heavyPhones.length && todoCount++;
+  var sbTodo = seatBoard();
+  if (sbTodo.unassigned.length) todoCount++;
+  if (!qRows0.length || qRows0.every(function (r) { return !numOf(r.sales); })) todoCount++;
   todoPanel.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' } }, [
     h('h3', { style: { margin: '0' }, text: '待处理事项' }),
     todoCount ? h('span', { class: 'health bad', text: todoCount + ' 项' }) : h('span', { class: 'health ok', text: '全部完成' })
@@ -1591,6 +1780,18 @@ function renderOverview(main){
   if (heavyPhones.length) {
     todoPanel.appendChild(todoRow('warn', heavyPhones.length + ' 个号码挂了 5 家以上店铺',
       '一个号挂太多店容易被平台判定关联，建议分散', 'phones'));
+  }
+  var sbTodo2 = sbTodo;
+  if (sbTodo2.unassigned.length) {
+    todoPanel.appendChild(todoRow('warn', sbTodo2.unassigned.length + ' 个子账号还没分坐席',
+      '坐席页可以按工位看人，也能一眼看清谁闲着', 'seats'));
+  }
+  if (!qRows0.length) {
+    todoPanel.appendChild(todoRow('bad', '本季（' + quarterLabel(taxConfig()) + '）还没录销售额',
+      '销售额页「按店铺生成」后填数，报税页自动出汇总', 'sales'));
+  } else if (qRows0.every(function (r) { return !numOf(r.sales); })) {
+    todoPanel.appendChild(todoRow('warn', '本季销售明细都还是空行',
+      '把每家店的交易收入、退款填上，报税才有数', 'sales'));
   }
 
   /* ===== 未完成工单 ===== */
@@ -2187,6 +2388,7 @@ function renderAccounts(main){
     if (r.acc.holder) tags.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10.5px', padding: '0 5px' }, text: r.acc.holder }));
     else tags.appendChild(h('span', { class: 'health warn', text: '缺号主' }));
     if (r.acc.realName) tags.appendChild(h('span', { class: 'chip tb', style: { fontSize: '10.5px', padding: '0 5px' }, text: '实名:' + r.acc.realName }));
+    if (seatOf(r.acc)) tags.appendChild(h('span', { class: 'chip', style: { fontSize: '10.5px', padding: '0 5px', background: '#eaf0ff', color: '#1d4ed8' }, text: '坐席 ' + seatOf(r.acc) }));
     if (slots) tags.appendChild(h('span', { class: 'slot-tag', text: slots }));
     else tags.appendChild(h('span', { class: 'health warn', text: '未装卡' }));
     box.appendChild(tags);
@@ -2206,7 +2408,7 @@ function renderAccounts(main){
       var wrap = h('div', { class: 'table-wrap' });
       var t = h('table');
       var thead = h('thead');
-      thead.appendChild(h('tr', null, ['平台', '店铺', '子账号', '手机号', '号主', '实名', '所在卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
+      thead.appendChild(h('tr', null, ['平台', '店铺', '子账号', '手机号', '号主', '实名', '坐席', '所在卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
       t.appendChild(thead);
       var tbody = h('tbody');
       rows.forEach(function (r) {
@@ -2218,6 +2420,7 @@ function renderAccounts(main){
           h('td', { class: 'nw mono', text: r.acc.phone || '—' }),
           h('td', { text: r.acc.holder || '—' }),
           h('td', { text: r.acc.realName || '—' }),
+          h('td', { class: 'nw', text: seatOf(r.acc) ? '坐席 ' + seatOf(r.acc) : '—' }),
           h('td', { class: 'nw' }, slots ? h('span', { class: 'slot-tag', text: slots }) : h('span', { class: 'health warn', text: '未装卡' })),
           h('td', { class: 'nw' }, h('button', { class: 'btn sm', onclick: function () { openAccountEditor(r.shop.id, r.acc.id); } }, '编辑'))
         ]));
@@ -3856,7 +4059,7 @@ var phoneGroupOpen = {};
 function renderBackup(main){
   main.appendChild(h('div', { class: 'section-head' }, [
     h('h2', { text: '导出与备份' }),
-    h('p', { text: '数据实时保存在云端，这里可以导出表格或做离线备份' })
+    h('p', { text: '数据实时保存在云端（私有 Gist），这里可以导出表格或做离线备份' })
   ]));
 
   /* 云端状态 */
@@ -3864,7 +4067,7 @@ function renderBackup(main){
   sPanel.appendChild(h('h3', { text: '云端同步状态' }));
   var sRow = h('div', { style: { display: 'flex', gap: '9px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '9px' } }, [
     h('span', { class: cloudOn ? 'health ok' : 'health bad', text: cloudOn ? '已连接' : '未连接' }),
-    h('span', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: cloudOn ? ('最后同步 ' + (lastSync || '—')) : '云端暂时连不上，检查网络后刷新页面' }),
+    h('span', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: cloudOn ? ('最后同步 ' + (lastSync || '—')) : '未连云端，检查网络后点右上角「刷新」' }),
     h('span', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: '· 共 ' + state.shops.length + ' 家店 / ' + allAccountRows().length + ' 个子账号 / ' + state.devices.length + ' 台手机' })
   ]);
   sPanel.appendChild(sRow);
@@ -3939,8 +4142,8 @@ function renderBackup(main){
   /* 4 说明 + 重置 */
   var c4 = h('div', { class: 'bk-card' }, [
     h('h3', { text: '自动云同步是怎么走的' }),
-    h('p', { text: '数据存在云端：你在这里改一下，约 0.3 秒写回云端；别的设备改了，这里 15 秒内自动刷新。' }),
-    h('p', { text: '只有网络或云端访问异常时才会退回本地缓存，右上角会显示「未连云端」，连上网刷新页面即可恢复。' })
+    h('p', { text: '数据直接存在云端：你在这里改一下，约 1 秒写回云端；别的设备改了，这里 4 秒内自动刷新，不用手动点。' }),
+    h('p', { text: '只有网络不通或云端钥匙失效时才会退回本地缓存，右上角会显示「未连云端」，刷新页面即可恢复。' })
   ]);
   var r4 = h('div', { class: 'btn-row' });
   r4.appendChild(h('button', {
@@ -3964,8 +4167,8 @@ function renderBackup(main){
 
   /* 5 手机 / 其他电脑访问 */
   var c5 = h('div', { class: 'bk-card' }, [
-    h('h3', { text: '这个链接能用在哪些设备' }),
-    h('p', { text: '这是云端地址：任何电脑、手机，有网就能打开，改完自动同步，不需要装任何东西。' })
+    h('h3', { text: '手机 / 其他电脑访问' }),
+    h('p', { text: '电脑开着管理台时，手机连同一个 WiFi，打开下面这个地址就是同一套界面，改完自动同步。' })
   ]);
   var urlBox = h('div', {
     class: 'mono',
@@ -3989,7 +4192,7 @@ function renderBackup(main){
   }, '复制地址'));
   c5.appendChild(urlBox);
   c5.appendChild(r5);
-  c5.appendChild(h('div', { class: 'hint', text: '第一次打开输入登录名和密码，这台设备就记住了；链接别发到公开群。' }));
+  c5.appendChild(h('div', { class: 'hint', text: '地址结尾的 k= 是访问口令，防止同一个 WiFi 下别人看到证件号和银行卡；别随手转发给不相关的人。' }));
   grid.appendChild(c5);
   fetch(API_BASE + '/api/net', { cache: 'no-store' })
     .then(function (r) { return r.json(); })
@@ -4002,6 +4205,704 @@ function renderBackup(main){
     });
 
   main.appendChild(grid);
+}
+
+/* SECTION: view seats（坐席 / 工位看板） */
+var seatShowEmpty = true;
+var seatQ = '';
+function renderSeats(main){
+  var board = seatBoard();
+  var cfg = taxConfig();
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '坐席' }),
+    h('p', { text: '按客服工位看人：哪个坐席在管哪些店的号，一眼看清谁没分到工位' })
+  ]));
+
+  var assigned = 0;
+  board.seats.forEach(function (s) { assigned += s.rows.length; });
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['用工位', board.used, '个'],
+    ['总工位', board.total, '个'],
+    ['已分配账号', assigned, '个'],
+    ['未分配', board.unassigned.length, '个'],
+    ['号码跨坐席', board.conflicts.length, '个']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜坐席号 / 子账号 / 店铺 / 手机号 / 号主…', value: seatQ });
+  q.addEventListener('input', function () { seatQ = this.value; paint(); });
+  tb.appendChild(q);
+
+  var seatCnt = h('select', { style: { flex: '0 0 116px' }, title: '总共多少个工位' });
+  [6, 8, 10, 12, 15, 20, 30].forEach(function (n) {
+    var o = h('option', { value: String(n), text: '工位 ' + n + ' 个' });
+    if ((cfg.seats || 10) === n) o.selected = true;
+    seatCnt.appendChild(o);
+  });
+  seatCnt.addEventListener('change', function () {
+    state.taxCfg = state.taxCfg || defaultTaxCfg();
+    state.taxCfg.seats = Number(this.value);
+    saveSoon(); render();
+  });
+  tb.appendChild(seatCnt);
+
+  tb.appendChild(h('button', { class: 'btn sm', onclick: function () {
+    seatShowEmpty = !seatShowEmpty; render();
+  } }, seatShowEmpty ? '隐藏空工位' : '显示空工位'));
+  tb.appendChild(h('button', { class: 'btn sm', onclick: function () { exportSeatsCsv(board); } }, '导出坐席表'));
+  tb.appendChild(h('button', { class: 'btn sm primary', onclick: function () { openSeatAssign(null); } }, '分配坐席'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function paint(){
+    host.textContent = '';
+    var k = (seatQ || '').trim().toLowerCase();
+    function hit(rows){
+      if (!k) return true;
+      return rows.some(function (r) {
+        return [seatOf(r.acc), r.acc.name, r.acc.phone, r.acc.holder, r.shop.name, r.shop.platform].join(' ').toLowerCase().indexOf(k) >= 0;
+      });
+    }
+
+    var grid = h('div', { class: 'seat-grid' });
+    board.seats.forEach(function (s) {
+      if (!s.rows.length && !seatShowEmpty) return;
+      if (!hit(s.rows)) return;
+      var card = h('div', { class: 'seat-card' + (s.rows.length ? '' : ' empty-seat') });
+      var hd = h('div', { class: 'seat-hd' }, [
+        h('div', { class: 'seat-no', text: String(s.no) }),
+        h('span', { class: 'nm', text: s.rows.length ? (s.rows[0].acc.holder || '坐席 ' + s.no) : '空工位' }),
+        h('span', { class: 'cnt', text: s.rows.length + ' 个号' })
+      ]);
+      card.appendChild(hd);
+      if (!s.rows.length) {
+        card.appendChild(h('div', { class: 'seat-empty-txt', text: '还没有分配子账号' }));
+      } else {
+        var LIMIT = 12;
+        s.rows.slice(0, LIMIT).forEach(function (r) {
+          card.appendChild(h('div', {
+            class: 'seat-acc', title: '点击编辑：' + (r.acc.name || ''),
+            onclick: function () { openAccountEditor(r.shop.id, r.acc.id); }
+          }, [
+            h('span', { class: 'chip ' + platformClass(r.shop.platform), style: { fontSize: '10px', padding: '0 4px' }, text: r.shop.platform || '—' }),
+            h('span', { class: 't', text: (r.acc.name || '(未命名)') + ' · ' + (r.shop.name || '') }),
+            h('span', { class: 'p mono', text: r.acc.phone ? String(r.acc.phone).slice(-4) : '无号' })
+          ]));
+        });
+        if (s.rows.length > LIMIT) {
+          card.appendChild(h('div', { class: 'seat-empty-txt', text: '…还有 ' + (s.rows.length - LIMIT) + ' 个，点坐席筛选查看' }));
+        }
+        var holders = [];
+        s.rows.forEach(function (r) { var hd2 = (r.acc.holder || '').trim(); if (hd2 && holders.indexOf(hd2) < 0) holders.push(hd2); });
+        if (holders.length) card.appendChild(h('div', { style: { fontSize: '10.5px', color: 'var(--muted-2)' }, text: '号主：' + holders.join('、') }));
+      }
+      grid.appendChild(card);
+    });
+    host.appendChild(grid);
+
+    /* 未分配 */
+    var up = h('div', { class: 'panel', style: { marginTop: '10px' } });
+    up.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '7px' } }, [
+      h('h3', { style: { margin: '0' }, text: '未分配坐席的子账号' }),
+      h('span', { class: board.unassigned.length ? 'health warn' : 'health ok', text: board.unassigned.length + ' 个' })
+    ]));
+    if (!board.unassigned.length) {
+      up.appendChild(h('div', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: '全部子账号都已分配到坐席' }));
+    } else {
+      board.unassigned.forEach(function (r) {
+        up.appendChild(h('div', {
+          style: {
+            display: 'flex', gap: '7px', alignItems: 'center', padding: '5px 7px',
+            border: '1px solid var(--line)', borderRadius: '9px', marginBottom: '5px', flexWrap: 'wrap'
+          }
+        }, [
+          h('span', { class: 'chip ' + platformClass(r.shop.platform), text: r.shop.platform || '—' }),
+          h('span', { style: { fontSize: '12.5px', fontWeight: '600', minWidth: '0' }, text: r.acc.name || '(未命名)' }),
+          h('span', { style: { fontSize: '11.5px', color: 'var(--muted)', minWidth: '0' }, text: r.shop.name || '' }),
+          h('span', { class: 'mono', style: { fontSize: '11.5px', color: 'var(--muted)' }, text: r.acc.phone || '无号' }),
+          h('button', { class: 'btn sm', style: { marginLeft: 'auto' }, onclick: function () { openSeatAssign(r); } }, '分配坐席')
+        ]));
+      });
+    }
+    host.appendChild(up);
+
+    /* 冲突提示 */
+    if (board.conflicts.length) {
+      var cf = h('div', { class: 'panel', style: { marginTop: '10px' } });
+      cf.appendChild(h('h3', { text: '同一号码出现在多个坐席' }));
+      board.conflicts.forEach(function (p) {
+        var seats = Object.keys(board.byPhone[p]).sort(function (a, b) { return Number(a) - Number(b); });
+        cf.appendChild(h('div', { class: 'risk-item' }, [
+          h('div', { class: 'risk-dot' }),
+          h('div', { class: 'risk-txt' }, [
+            h('div', { class: 't mono', text: p }),
+            h('div', { class: 'd', text: '坐席 ' + seats.join(' / ') + ' 都在用这个号，容易被平台判关联' })
+          ])
+        ]));
+      });
+      host.appendChild(cf);
+    }
+  }
+  paint();
+}
+
+function exportSeatsCsv(board){
+  var rows = [['坐席', '平台', '店铺', '子账号', '手机号', '号主', '实名', '卡槽']];
+  board.seats.forEach(function (s) {
+    if (!s.rows.length) { rows.push([String(s.no), '', '', '', '', '', '', '']); return; }
+    s.rows.forEach(function (r) {
+      var slots = deviceSlotsOf(r.acc.phone).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
+      rows.push([String(s.no), r.shop.platform, r.shop.name, r.acc.name, r.acc.phone, r.acc.holder, r.acc.realName, slots]);
+    });
+  });
+  board.unassigned.forEach(function (r) {
+    rows.push(['未分配', r.shop.platform, r.shop.name, r.acc.name, r.acc.phone, r.acc.holder, r.acc.realName, '']);
+  });
+  downloadCsv(rows, '坐席分配表-' + stamp() + '.csv');
+  toast('已导出坐席表', 'ok');
+}
+
+/* 分配坐席弹窗：row 为空时按名字挑子账号 */
+function openSeatAssign(row){
+  var cfg = taxConfig();
+  var board = seatBoard();
+  var target = row;
+  var body = h('div');
+
+  if (!target) {
+    var sel = h('select', { style: { width: '100%', padding: '8px', borderRadius: '9px', border: '1px solid var(--line-strong)', marginBottom: '10px' } });
+    sel.appendChild(h('option', { value: '', text: '— 选一个子账号 —' }));
+    board.unassigned.forEach(function (r, i) {
+      sel.appendChild(h('option', { value: String(i), text: (r.shop.platform || '') + ' · ' + (r.shop.name || '') + ' · ' + (r.acc.name || '') }));
+    });
+    sel.addEventListener('change', function () {
+      target = board.unassigned[Number(this.value)] || null;
+    });
+    body.appendChild(h('div', { style: { fontSize: '12px', color: 'var(--muted)', marginBottom: '5px' }, text: '还没分配坐席的子账号' }));
+    body.appendChild(sel);
+    if (!board.unassigned.length) {
+      body.appendChild(h('div', { class: 'hint', text: '所有子账号都已分配坐席，可以直接在坐席卡片里点账号改工位。' }));
+      openModal('分配坐席', body, h('div', { style: { display: 'flex', justifyContent: 'flex-end', width: '100%' } }, h('button', { class: 'btn', onclick: closeModal }, '关闭')));
+      return;
+    }
+  } else {
+    body.appendChild(h('div', { class: 'hint', style: { marginTop: '0' }, text: (target.shop.platform || '') + ' · ' + (target.shop.name || '') + ' · ' + (target.acc.name || '') }));
+  }
+
+  var numInput = h('input', {
+    type: 'number', min: '1', max: '99', value: target ? (seatOf(target.acc) || '') : '',
+    placeholder: '坐席号，例如 3',
+    style: { width: '100%', padding: '10px', fontSize: '16px', borderRadius: '10px', border: '1px solid var(--line-strong)', textAlign: 'center', letterSpacing: '2px' }
+  });
+  body.appendChild(h('div', { style: { fontSize: '12px', color: 'var(--muted)', margin: '10px 0 5px' }, text: '坐席号' }));
+  body.appendChild(numInput);
+
+  var chips = h('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '8px' } });
+  for (var i = 1; i <= Math.max(board.total, 12); i++) {
+    (function (n) {
+      chips.appendChild(h('button', {
+        class: 'btn sm', onclick: function () { numInput.value = String(n); }
+      }, String(n)));
+    })(i);
+  }
+  body.appendChild(chips);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', width: '100%' } }, [
+    h('button', { class: 'btn', onclick: function () {
+      if (!target) { closeModal(); return; }
+      target.acc.seat = '';
+      saveState(); closeModal(); render(); toast('已清空坐席', 'ok');
+    } }, '清空'),
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!target) { toast('先选一个子账号', 'err'); return; }
+      var n = String(numInput.value || '').replace(/[^\d]/g, '');
+      if (!n) { toast('填一个坐席号', 'err'); return; }
+      target.acc.seat = n;
+      if (Number(n) > (taxConfig().seats || 0)) {
+        state.taxCfg = state.taxCfg || defaultTaxCfg();
+        state.taxCfg.seats = Number(n);
+      }
+      saveState(); closeModal(); render(); toast('已分配到坐席 ' + n, 'ok');
+    } }, '保存')
+  ]);
+  openModal('分配坐席', body, foot);
+}
+
+/* SECTION: view sales（销售额明细） */
+var salesQuarterFilter = '';
+var salesEntityFilter = '';
+var salesQ = '';
+var taxQuarter = '';
+function renderSales(main){
+  var cfg = taxConfig();
+  var curQ = quarterLabel(cfg);
+  var all = state.sales || [];
+  var quarters = [];
+  all.forEach(function (r) { if (r.quarter && quarters.indexOf(r.quarter) < 0) quarters.push(r.quarter); });
+  if (quarters.indexOf(curQ) < 0) quarters.push(curQ);
+  quarters.sort();
+  if (!salesQuarterFilter || quarters.indexOf(salesQuarterFilter) < 0) {
+    salesQuarterFilter = quarters.indexOf(curQ) >= 0 ? curQ : quarters[quarters.length - 1];
+  }
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '销售额' }),
+    h('p', { text: '按季度录各店每月交易收入、退款、退券、扣款，报税页自动汇总' })
+  ]));
+
+  var rows = all.filter(function (r) { return (r.quarter || '') === salesQuarterFilter; });
+  var tSales = 0, tRefund = 0, tCoupon = 0, tDeduct = 0, tActual = 0;
+  rows.forEach(function (r) {
+    tSales += numOf(r.sales); tRefund += Math.abs(numOf(r.refund));
+    tCoupon += Math.abs(numOf(r.coupon)); tDeduct += Math.abs(numOf(r.deduct));
+    tActual += saleActual(r);
+  });
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['交易收入', moneyShort(tSales), '元'],
+    ['退款', moneyShort(tRefund), '元'],
+    ['退优惠券', moneyShort(tCoupon), '元'],
+    ['扣款', moneyShort(tDeduct), '元'],
+    ['实际交易额', moneyShort(tActual), '元']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var qSel = h('select', { style: { flex: '0 0 118px' } });
+  quarters.slice().reverse().forEach(function (q) {
+    var o = h('option', { value: q, text: q });
+    if (q === salesQuarterFilter) o.selected = true;
+    qSel.appendChild(o);
+  });
+  qSel.addEventListener('change', function () {
+    salesQuarterFilter = this.value; salesEntityFilter = ''; render();
+  });
+  tb.appendChild(qSel);
+
+  var qIn = h('input', { type: 'search', class: 'grow', placeholder: '搜主体 / 店铺 / 备注…', value: salesQ });
+  qIn.addEventListener('input', function () { salesQ = this.value; paint(); });
+  tb.appendChild(qIn);
+
+  var eSel = h('select', { style: { flex: '0 1 170px' } });
+  eSel.appendChild(h('option', { value: '', text: '全部主体' }));
+  var ents = [];
+  rows.forEach(function (r) { var e = r.entity || '未填主体'; if (ents.indexOf(e) < 0) ents.push(e); });
+  ents.sort().forEach(function (e) {
+    var o = h('option', { value: e, text: e });
+    if (salesEntityFilter === e) o.selected = true;
+    eSel.appendChild(o);
+  });
+  eSel.addEventListener('change', function () { salesEntityFilter = this.value; paint(); });
+  tb.appendChild(eSel);
+
+  tb.appendChild(h('button', { class: 'btn sm', onclick: function () { openSaleBulk(); } }, '按店铺生成'));
+  tb.appendChild(h('button', { class: 'btn sm', onclick: function () { exportSalesCsv(rows, salesQuarterFilter); } }, '导出本季'));
+  tb.appendChild(h('button', { class: 'btn sm primary', onclick: function () { openSaleEditor(null); } }, '+ 新增明细'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function paint(){
+    host.textContent = '';
+    var k = (salesQ || '').trim().toLowerCase();
+    var list = rows.filter(function (r) {
+      if (salesEntityFilter && (r.entity || '未填主体') !== salesEntityFilter) return false;
+      if (!k) return true;
+      return [r.entity, r.platform, r.shopName, r.month, r.note].join(' ').toLowerCase().indexOf(k) >= 0;
+    });
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [
+        h('strong', { text: salesQuarterFilter + ' 还没有明细' }),
+        '点「按店铺生成」把 51 家店 × 3 个月的行一次铺好，再逐行填数最省事'
+      ]));
+      return;
+    }
+    var wrap = h('div', { class: 'table-wrap' });
+    var t = h('table', { style: { minWidth: '980px' } });
+    var thead = h('thead');
+    thead.appendChild(h('tr', null, ['月份', '主体', '平台', '店铺', '交易收入', '退款', '退优惠券', '扣款', '实际交易额', '备注', ''].map(function (x, i) {
+      return h('th', { class: i >= 4 && i <= 8 ? 'tax-num' : '', text: x });
+    })));
+    t.appendChild(thead);
+    var tbody = h('tbody');
+    var tS = 0, tR = 0, tC = 0, tD = 0, tA = 0;
+    list.forEach(function (r) {
+      tS += numOf(r.sales); tR += Math.abs(numOf(r.refund));
+      tC += Math.abs(numOf(r.coupon)); tD += Math.abs(numOf(r.deduct)); tA += saleActual(r);
+      tbody.appendChild(h('tr', { style: { cursor: 'pointer' }, onclick: function () { openSaleEditor(r); } }, [
+        h('td', { class: 'nowrap', text: r.month || '—' }),
+        h('td', { text: r.entity || '—' }),
+        h('td', { class: 'nowrap' }, h('span', { class: 'chip ' + platformClass(r.platform), text: r.platform || '—' })),
+        h('td', { text: r.shopName || '—' }),
+        h('td', { class: 'tax-num', text: money(r.sales) }),
+        h('td', { class: 'tax-num', text: money(r.refund) }),
+        h('td', { class: 'tax-num', text: money(r.coupon) }),
+        h('td', { class: 'tax-num', text: money(r.deduct) }),
+        h('td', { class: 'tax-num', style: { fontWeight: '600' }, text: money(saleActual(r)) }),
+        h('td', { text: r.note || '' }),
+        h('td', { class: 'nowrap' }, h('button', { class: 'btn sm', onclick: function (e) { if (e) e.stopPropagation(); openSaleEditor(r); } }, '改'))
+      ]));
+    });
+    tbody.appendChild(h('tr', { class: 'tax-total' }, [
+      h('td', { colspan: '4', text: '合计 ' + list.length + ' 行' }),
+      h('td', { class: 'tax-num', text: money(tS) }),
+      h('td', { class: 'tax-num', text: money(tR) }),
+      h('td', { class: 'tax-num', text: money(tC) }),
+      h('td', { class: 'tax-num', text: money(tD) }),
+      h('td', { class: 'tax-num', text: money(tA) }),
+      h('td', { colspan: '2', text: '' })
+    ]));
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    host.appendChild(wrap);
+  }
+  paint();
+}
+
+function openSaleEditor(rec){
+  var cfg = taxConfig();
+  var isNew = !rec;
+  var draft = rec ? JSON.parse(JSON.stringify(rec)) : {
+    id: uid(), quarter: salesQuarterFilter || quarterLabel(cfg), entity: '', platform: '拼多多',
+    shopName: '', month: monthsOfQuarter(salesQuarterFilter || quarterLabel(cfg))[0], sales: '', refund: '', coupon: '', deduct: '', note: ''
+  };
+
+  var grid = h('div', { class: 'form-grid' });
+
+  var mSel = h('select');
+  var mL = monthsOfQuarter(draft.quarter || quarterLabel(cfg));
+  mL.forEach(function (m) {
+    var o = h('option', { value: m, text: m });
+    if (draft.month === m) o.selected = true;
+    mSel.appendChild(o);
+  });
+  ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].forEach(function (mm) {
+    var v = cfg.year + '-' + mm;
+    if (mL.indexOf(v) >= 0) return;
+    var o = h('option', { value: v, text: v });
+    if (draft.month === v) o.selected = true;
+    mSel.appendChild(o);
+  });
+  mSel.addEventListener('change', function () { draft.month = this.value; });
+
+  var shopSel = h('select');
+  shopSel.appendChild(h('option', { value: '', text: '— 选店铺（自动带主体/平台）—' }));
+  var seenShop = {};
+  state.shops.forEach(function (s, i) {
+    var k = (s.platform || '') + '|' + (s.name || '');
+    if (seenShop[k]) return;
+    seenShop[k] = 1;
+    var o = h('option', { value: String(i), text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (draft.shopName === s.name && draft.platform === s.platform) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () {
+    var s = state.shops[Number(this.value)];
+    if (!s) return;
+    draft.shopName = s.name; draft.platform = s.platform;
+    draft.entity = s.entityName || s.entity || draft.entity;
+    entInput.value = draft.entity;
+  });
+
+  var entInput = textInput(draft.entity, '主体名称', function (v) { draft.entity = v; });
+
+  grid.appendChild(field('月份', mSel));
+  grid.appendChild(field('店铺', shopSel));
+  grid.appendChild(field('主体', entInput));
+  grid.appendChild(field('交易收入', textInput(draft.sales, '含税成交金额', function (v) { draft.sales = v; calc(); })));
+  grid.appendChild(field('退款', textInput(draft.refund, '填正数即可', function (v) { draft.refund = v; calc(); })));
+  grid.appendChild(field('退款退优惠券', textInput(draft.coupon, '填正数即可', function (v) { draft.coupon = v; calc(); })));
+  grid.appendChild(field('其他扣款', textInput(draft.deduct, '佣金/服务费等', function (v) { draft.deduct = v; calc(); })));
+  var noteF = field('备注', textInput(draft.note, '选填', function (v) { draft.note = v; }));
+  noteF.classList.add('full');
+  grid.appendChild(noteF);
+
+  var calcBox = h('div', { class: 'tax-warn', style: { marginTop: '10px' } });
+  function calc(){
+    calcBox.textContent = '实际交易额 = ' + money(saleActual(draft)) + ' 元（交易收入 − 退款 − 退优惠券 − 扣款）';
+  }
+
+  var body = h('div', [
+    h('div', { class: 'hint', style: { marginTop: '0' }, text: '季度：' + draft.quarter + '　退款/退券/扣款都填正数，系统自动扣减' }),
+    grid, calcBox
+  ]);
+  if (isNew) {
+    body.insertBefore(field('季度', textInput(draft.quarter, '如 2026-Q4', function (v) { draft.quarter = v; })), body.childNodes[1]);
+  }
+  calc();
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', width: '100%' } }, [
+    isNew ? null : h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('删除这条销售明细？')) return;
+      state.sales = (state.sales || []).filter(function (x) { return x.id !== draft.id; });
+      saveState(); closeModal(); render(); toast('已删除', 'ok');
+    } }, '删除'),
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!draft.shopName) { toast('先选店铺', 'err'); return; }
+      state.sales = state.sales || [];
+      if (isNew) state.sales.push(draft);
+      else {
+        for (var i = 0; i < state.sales.length; i++) if (state.sales[i].id === draft.id) { state.sales[i] = draft; break; }
+      }
+      saveState(); closeModal(); render(); toast(isNew ? '已新增明细' : '已保存', 'ok');
+    } }, isNew ? '新增' : '保存')
+  ]);
+  openModal(isNew ? '新增销售明细' : '编辑销售明细', body, foot);
+}
+
+function openSaleBulk(){
+  var cfg = taxConfig();
+  var q = salesQuarterFilter || quarterLabel(cfg);
+  var months = monthsOfQuarter(q);
+  var exists = {};
+  (state.sales || []).forEach(function (r) {
+    exists[(r.quarter || '') + '|' + (r.shopName || '') + '|' + (r.platform || '') + '|' + (r.month || '')] = 1;
+  });
+  var n = 0;
+  state.shops.forEach(function (s) {
+    months.forEach(function (m) {
+      var k = q + '|' + s.name + '|' + s.platform + '|' + m;
+      if (exists[k]) return;
+      state.sales.push({
+        id: uid(), quarter: q, entity: s.entityName || s.entity || '', platform: s.platform || '',
+        shopName: s.name || '', month: m, sales: '', refund: '', coupon: '', deduct: '', note: ''
+      });
+      n++;
+    });
+  });
+  if (!n) { toast('这一季每个店每个月都已经有行了', 'ok'); return; }
+  saveState(); render();
+  toast('已铺好 ' + n + ' 行空白明细，逐行填数即可', 'ok');
+}
+
+function exportSalesCsv(rows, q){
+  var out = [['季度', '月份', '主体', '平台', '店铺', '交易收入', '退款', '退款退优惠券', '扣款', '实际交易额', '备注']];
+  rows.forEach(function (r) {
+    out.push([r.quarter || q, r.month, r.entity, r.platform, r.shopName, numOf(r.sales), -Math.abs(numOf(r.refund)),
+      -Math.abs(numOf(r.coupon)), -Math.abs(numOf(r.deduct)), saleActual(r), r.note]);
+  });
+  downloadCsv(out, '销售额明细-' + (q || '') + '-' + stamp() + '.csv');
+  toast('已导出 ' + rows.length + ' 行', 'ok');
+}
+
+/* SECTION: view tax（报税汇总） */
+function entityTaxRows(rows, cfg){
+  var map = {};
+  rows.forEach(function (r) {
+    var e = (r.entity || '未填主体').trim();
+    if (!map[e]) map[e] = { entity: e, sales: 0, refund: 0, coupon: 0, deduct: 0, actual: 0, shops: {}, months: {} };
+    map[e].sales += numOf(r.sales);
+    map[e].refund += Math.abs(numOf(r.refund));
+    map[e].coupon += Math.abs(numOf(r.coupon));
+    map[e].deduct += Math.abs(numOf(r.deduct));
+    map[e].actual += saleActual(r);
+    map[e].shops[(r.platform || '') + '·' + (r.shopName || '')] = 1;
+    if (r.month && numOf(r.sales)) map[e].months[r.month] = 1;
+  });
+  var list = Object.keys(map).map(function (k) {
+    var o = map[k];
+    var vat = 0;
+    if (o.actual > 0) {
+      var base = o.actual / (1 + cfg.vatRate / 100);
+      var th = cfg.threshold || 0;
+      var rate = (th > 0 && o.actual <= th) ? 0 : cfg.vatRate / 100;
+      vat = base * rate;
+    }
+    var sur = vat * (cfg.surRate / 100);
+    o.vat = Math.round(vat * 100) / 100;
+    o.sur = Math.round(sur * 100) / 100;
+    o.taxTotal = Math.round((o.vat + o.sur) * 100) / 100;
+    o.shopCount = Object.keys(o.shops).length;
+    return o;
+  });
+  list.sort(function (a, b) { return b.actual - a.actual; });
+  return list;
+}
+
+function renderTax(main){
+  var cfg = taxConfig();
+  var curQ = quarterLabel(cfg);
+  var qs = [];
+  (state.sales || []).forEach(function (r) { if (r.quarter && qs.indexOf(r.quarter) < 0) qs.push(r.quarter); });
+  if (qs.indexOf(curQ) < 0) qs.push(curQ);
+  qs.sort();
+  if (!taxQuarter || qs.indexOf(taxQuarter) < 0) taxQuarter = qs.indexOf(curQ) >= 0 ? curQ : qs[qs.length - 1];
+  var showQ = taxQuarter;
+  var rows = (state.sales || []).filter(function (r) { return (r.quarter || '') === showQ; });
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '报税' }),
+    h('p', { text: '按主体汇总 ' + showQ + ' 的销售额，估算增值税与附加税，导出给会计' })
+  ]));
+
+  /* 参数 */
+  var cfgPanel = h('div', { class: 'panel' });
+  cfgPanel.appendChild(h('h3', { text: '季度与税率参数' }));
+  var fbox = h('div', { class: 'tax-cfg' });
+  function cfgField(label, el, tip){
+    var f = h('div', { class: 'f' }, [h('span', { text: label }), el]);
+    if (tip) f.title = tip;
+    return f;
+  }
+  var yearIn = h('input', { type: 'number', value: String(cfg.year), min: '2020', max: '2099' });
+  var startSel = h('select');
+  [1, 4, 7, 10].forEach(function (m) {
+    var o = h('option', { value: String(m), text: m + ' 月起（Q' + (Math.floor((m - 1) / 3) + 1) + '）' });
+    if (cfg.startMonth === m) o.selected = true;
+    startSel.appendChild(o);
+  });
+  var vatIn = h('input', { type: 'number', value: String(cfg.vatRate), step: '0.1', min: '0', max: '13' });
+  var surIn = h('input', { type: 'number', value: String(cfg.surRate), step: '1', min: '0', max: '30' });
+  var thIn = h('input', { type: 'number', value: String(cfg.threshold), step: '10000', min: '0' });
+
+  fbox.appendChild(cfgField('申报年份', yearIn));
+  fbox.appendChild(cfgField('季度起始月份', startSel));
+  fbox.appendChild(cfgField('增值税征收率 %', vatIn, '小规模纳税人常见 1% 或 3%'));
+  fbox.appendChild(cfgField('附加税合计 %（按增值税额）', surIn, '城建税7% + 教育费附加3% + 地方教育附加2% = 12%'));
+  fbox.appendChild(cfgField('季度免税额度（元）', thIn, '小规模纳税人季度 30 万以内免增值税，填 0 表示不享受'));
+  cfgPanel.appendChild(fbox);
+  cfgPanel.appendChild(h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '9px', alignItems: 'center' } }, [
+    h('button', { class: 'btn sm primary', onclick: function () {
+      state.taxCfg = {
+        year: Number(yearIn.value) || cfg.year,
+        startMonth: Number(startSel.value) || 1,
+        vatRate: Number(vatIn.value) || 0,
+        surRate: Number(surIn.value) || 0,
+        threshold: Number(thIn.value) || 0,
+        seats: cfg.seats
+      };
+      saveState(); render(); toast('参数已保存，本季变为 ' + quarterLabel(taxConfig()), 'ok');
+    } }, '保存参数'),
+    h('span', { style: { fontSize: '11.5px', color: 'var(--muted)' }, text: '当前：' + curQ + '（' + quarterMonths(cfg).join(' / ') + '）' })
+  ]));
+  main.appendChild(cfgPanel);
+
+  /* 汇总 */
+  var list = entityTaxRows(rows, cfg);
+  var tActual = 0, tVat = 0, tSur = 0, tTax = 0, tSales = 0;
+  list.forEach(function (o) { tActual += o.actual; tVat += o.vat; tSur += o.sur; tTax += o.taxTotal; tSales += o.sales; });
+
+  var sum = h('div', { class: 'panel', style: { marginTop: '10px' } });
+  sum.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' } }, [
+    h('h3', { style: { margin: '0' }, text: showQ + ' 按主体汇总' }),
+    h('span', { class: 'chip', text: list.length + ' 个主体' }),
+    h('span', { class: 'chip gray', text: rows.length + ' 行明细' }),
+    (function () {
+      var sel = h('select', { style: { fontSize: '12px', padding: '4px 6px', borderRadius: '8px', border: '1px solid var(--line-strong)' } });
+      qs.slice().reverse().forEach(function (q) {
+        var o = h('option', { value: q, text: q });
+        if (q === showQ) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function () { taxQuarter = this.value; render(); });
+      return sel;
+    })(),
+    h('button', { class: 'btn sm', style: { marginLeft: 'auto' }, onclick: function () { exportTaxCsv(list, showQ, cfg); } }, '导出报税汇总')
+  ]));
+
+  if (!list.length) {
+    sum.appendChild(h('div', { class: 'empty', style: { padding: '20px' } }, [
+      h('strong', { text: curQ + ' 还没有销售数据' }),
+      '先去「销售额」页按店铺生成、填好数，这里会自动汇总'
+    ]));
+  } else {
+    var wrap = h('div', { class: 'table-wrap', style: { border: '0', boxShadow: 'none' } });
+    var t = h('table', { style: { minWidth: '900px' } });
+    var thead = h('thead');
+    thead.appendChild(h('tr', null, ['主体', '店铺数', '交易收入', '退款+退券', '扣款', '实际交易额', '增值税', '附加税', '合计税额', '税负率'].map(function (x, i) {
+      return h('th', { class: i >= 2 ? 'tax-num' : '', text: x });
+    })));
+    t.appendChild(thead);
+    var tbody = h('tbody');
+    list.forEach(function (o) {
+      var burden = o.actual > 0 ? (o.taxTotal / o.actual * 100) : 0;
+      tbody.appendChild(h('tr', null, [
+        h('td', { text: o.entity }),
+        h('td', { class: 'tax-num', text: String(o.shopCount) }),
+        h('td', { class: 'tax-num', text: money(o.sales) }),
+        h('td', { class: 'tax-num', text: money(o.refund + o.coupon) }),
+        h('td', { class: 'tax-num', text: money(o.deduct) }),
+        h('td', { class: 'tax-num', style: { fontWeight: '600' }, text: money(o.actual) }),
+        h('td', { class: 'tax-num' }, o.vat ? money(o.vat) : h('span', { class: 'health ok', text: '免税' })),
+        h('td', { class: 'tax-num', text: money(o.sur) }),
+        h('td', { class: 'tax-num', style: { fontWeight: '700', color: '#b45309' }, text: money(o.taxTotal) }),
+        h('td', { class: 'tax-num', text: burden.toFixed(2) + '%' })
+      ]));
+    });
+    tbody.appendChild(h('tr', { class: 'tax-total' }, [
+      h('td', { text: '合计' }),
+      h('td', { class: 'tax-num', text: list.reduce(function (a, o) { return a + o.shopCount; }, 0) + '' }),
+      h('td', { class: 'tax-num', text: money(tSales) }),
+      h('td', { class: 'tax-num', text: money(list.reduce(function (a, o) { return a + o.refund + o.coupon; }, 0)) }),
+      h('td', { class: 'tax-num', text: money(list.reduce(function (a, o) { return a + o.deduct; }, 0)) }),
+      h('td', { class: 'tax-num', text: money(tActual) }),
+      h('td', { class: 'tax-num', text: money(tVat) }),
+      h('td', { class: 'tax-num', text: money(tSur) }),
+      h('td', { class: 'tax-num', text: money(tTax) }),
+      h('td', { class: 'tax-num', text: (tActual > 0 ? (tTax / tActual * 100).toFixed(2) : '0.00') + '%' })
+    ]));
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    sum.appendChild(wrap);
+  }
+  main.appendChild(sum);
+
+  /* 按月对比 */
+  var mPanel = h('div', { class: 'panel', style: { marginTop: '10px' } });
+  mPanel.appendChild(h('h3', { text: '本季各月实际交易额' }));
+  var mm = {};
+  var monthList = [];
+  rows.forEach(function (r) { if (r.month && monthList.indexOf(r.month) < 0) monthList.push(r.month); });
+  monthList.sort();
+  if (!monthList.length) monthList = quarterMonths(cfg);
+  monthList.forEach(function (m) { mm[m] = 0; });
+  rows.forEach(function (r) { if (mm[r.month] !== undefined) mm[r.month] += saleActual(r); });
+  var maxM = 1;
+  Object.keys(mm).forEach(function (m) { if (mm[m] > maxM) maxM = mm[m]; });
+  var bars = h('div', { class: 'bars' });
+  Object.keys(mm).forEach(function (m) {
+    bars.appendChild(h('div', { class: 'bar-line' }, [
+      h('div', { class: 'bar-name', text: m }),
+      h('div', { class: 'bar-track' }, h('div', { class: 'bar-fill', style: { width: Math.max(2, Math.round(mm[m] / maxM * 100)) + '%' } })),
+      h('div', { style: { textAlign: 'right', fontSize: '11px', color: '#6b7891' }, text: moneyShort(mm[m]) })
+    ]));
+  });
+  mPanel.appendChild(bars);
+  main.appendChild(mPanel);
+
+  var note = h('div', { class: 'tax-warn', style: { marginTop: '10px' } });
+  note.innerHTML = '口径说明：实际交易额 = 交易收入 − 退款 − 退款退优惠券 − 其他扣款；增值税按「含税实际交易额 ÷ (1+征收率) × 征收率」估算，' +
+    '季度销售额不超过免税额度时按免税计；附加税按增值税额 × 附加税率。' +
+    '<br><b>本页只做内部汇总与估算，正式申报请以电子税务局数据和会计意见为准。</b>';
+  main.appendChild(note);
+}
+
+function exportTaxCsv(list, q, cfg){
+  var out = [['季度', '主体', '店铺数', '交易收入', '退款+退券', '扣款', '实际交易额', '增值税', '附加税', '合计税额', '征收率%', '免税额度']];
+  list.forEach(function (o) {
+    out.push([q, o.entity, o.shopCount, numOf(o.sales), -(o.refund + o.coupon), -o.deduct, o.actual, o.vat, o.sur, o.taxTotal, cfg.vatRate, cfg.threshold]);
+  });
+  downloadCsv(out, '报税汇总-' + q + '-' + stamp() + '.csv');
+  toast('已导出报税汇总', 'ok');
 }
 
 /* SECTION: modal core */
@@ -4047,7 +4948,7 @@ function openShopEditor(shopId){
   var draft = src ? JSON.parse(JSON.stringify(src)) : {
     id: uid(), platform: '拼多多', name: '', entity: '', entityName: '', merchantId: '',
     idNo: '', regPhone: '', email: '', bankCard: '', withdrawPhone: '', alipay: '',
-    workstation: '', note: '', accounts: [],
+    workstation: '', note: '', accounts: [], shopId: '',
     opStatus: '正常经营', category: '', openDate: '', deposit: '', rating: '',
     serviceProvider: '', taxType: ''
   };
@@ -4080,6 +4981,7 @@ function openShopEditor(shopId){
 
   grid.appendChild(field('证件号 / 统一社会信用代码', textInput(draft.idNo, '身份证号或营业执照号', function (v) { draft.idNo = v; })));
   grid.appendChild(field('商家ID', textInput(draft.merchantId, '选填', function (v) { draft.merchantId = v; })));
+  grid.appendChild(field('店铺ID / 后台编号', textInput(draft.shopId, '从平台后台抄，对账用', function (v) { draft.shopId = v; })));
   grid.appendChild(field('店铺注册手机号', textInput(draft.regPhone, '接收验证码的号码', function (v) { draft.regPhone = v; })));
   grid.appendChild(field('提现手机号', textInput(draft.withdrawPhone, '选填', function (v) { draft.withdrawPhone = v; })));
   grid.appendChild(field('注册邮箱', textInput(draft.email, '选填', function (v) { draft.email = v; })));
@@ -4111,7 +5013,7 @@ function openShopEditor(shopId){
   var accHead = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0 8px' } }, [
     h('div', { style: { fontSize: '13px', fontWeight: '700', flex: '1' }, text: '子账号' }),
     h('button', { class: 'btn sm', onclick: function () {
-      draft.accounts.push({ id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '' });
+      draft.accounts.push({ id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '', seat: '' });
       paintAcc();
     } }, '+ 添加子账号')
   ]);
@@ -4132,6 +5034,7 @@ function openShopEditor(shopId){
       mini.appendChild(field('子账号手机号', textInput(a.phone, '登录用号码', function (v) { a.phone = v; })));
       mini.appendChild(field('号码拥有者', textInput(a.holder, '谁的名下', function (v) { a.holder = v; })));
       mini.appendChild(field('实名信息', textInput(a.realName, '实名认证人', function (v) { a.realName = v; })));
+      mini.appendChild(field('坐席 / 工位号', textInput(a.seat, '例如 3', function (v) { a.seat = v.replace(/[^\d]/g, ''); })));
       mini.appendChild(field('邮箱', textInput(a.email, '选填', function (v) { a.email = v; })));
       var block = h('div', { class: 'acc-block' }, [
         h('div', { class: 'top' }, [
@@ -4179,7 +5082,7 @@ function openAccountEditor(shopId, accId){
     existing = (shop.accounts || []).filter(function (a) { return a.id === accId; })[0];
   }
   var draft = existing ? JSON.parse(JSON.stringify(existing))
-    : { id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '' };
+    : { id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '', seat: '' };
 
   var grid = h('div', { class: 'form-grid' });
   grid.appendChild(field('子账号名称', textInput(draft.name, '例如 嘉利特客服2', function (v) { draft.name = v; })));
@@ -4187,6 +5090,7 @@ function openAccountEditor(shopId, accId){
   grid.appendChild(field('号码拥有者', textInput(draft.holder, '谁的名下', function (v) { draft.holder = v; })));
   grid.appendChild(field('实名信息', textInput(draft.realName, '实名人', function (v) { draft.realName = v; })));
   grid.appendChild(field('邮箱', textInput(draft.email, '选填', function (v) { draft.email = v; })));
+  grid.appendChild(field('坐席 / 工位号', textInput(draft.seat, '例如 3（留空表示未分配）', function (v) { draft.seat = v.replace(/[^\d]/g, ''); })));
   grid.appendChild(field('备注', textInput(draft.note, '选填', function (v) { draft.note = v; })));
 
   var body = h('div', [
