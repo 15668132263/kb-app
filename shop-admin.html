@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>店铺与子账号管理台 · 云端版</title>
+<title>济宁鲁睿科信息科技有限公司线上平台管理系统</title>
 <style>
 /* SECTION: base */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -36,7 +36,8 @@ button,input,select,textarea{font-family:inherit}
   background:linear-gradient(135deg,#2f6bff,#12a0c9);
   display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;
 }
-.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px;line-height:1.25}
+.brand h1 .sysname{color:var(--accent);margin-left:4px}
 .brand .sub{font-size:11.5px;color:var(--muted)}
 .save-hint{font-size:11.5px;color:var(--muted);margin-left:auto;white-space:nowrap;min-width:0}
 #syncText{display:inline-block;max-width:min(46vw,560px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
@@ -52,6 +53,9 @@ button,input,select,textarea{font-family:inherit}
 .tab.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
 /* SECTION: layout */
 main{max-width:1360px;margin:0 auto;padding:12px 14px 60px}
+.site-foot{max-width:1360px;margin:0 auto;padding:16px 14px 28px;border-top:1px solid var(--line);color:var(--muted);text-align:center}
+.site-foot .c1{font-size:12px;font-weight:600;color:#5b6b82;letter-spacing:.2px}
+.site-foot .c2{font-size:11px;margin-top:4px;line-height:1.8}
 .section-head{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:9px}
 .section-head h2{font-size:16px;margin:0;font-weight:700}
 .section-head p{margin:0;font-size:12px;color:var(--muted);flex:1 1 200px;min-width:0}
@@ -340,7 +344,8 @@ body.dense .acc-item{padding:4px 6px}
 @media (max-width:720px){
   main{padding:14px 12px 90px}
   .topbar-inner{padding:10px 12px 0}
-  .brand h1{font-size:15px}
+  .brand h1{font-size:13.5px}
+  .brand h1 .sysname{display:block;margin-left:0}
   .save-hint{font-size:11px}
   .shop-grid{grid-template-columns:1fr}
   .device-grid{grid-template-columns:1fr}
@@ -411,9 +416,9 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   <div class="topbar-inner">
     <div class="topline">
       <div class="brand">
-        <div class="logo">店</div>
+        <div class="logo">鲁</div>
         <div>
-          <h1>店铺与子账号管理台</h1>
+          <h1>济宁鲁睿科信息科技有限公司<span class="sysname">线上平台管理系统</span></h1>
           <div class="sub">店铺 · 子账号 · 手机双卡 · 号码台账</div>
         </div>
       </div>
@@ -438,6 +443,13 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
 
 <!-- SECTION: main -->
 <main id="main"></main>
+
+<footer class="site-foot">
+  <div class="foot-in">
+    <div class="c1">© <span id="footYear">2026</span> 济宁鲁睿科信息科技有限公司　版权所有</div>
+    <div class="c2">济宁鲁睿科信息科技有限公司线上平台管理系统 · 本系统仅供公司内部业务使用，数据由云端同步保存，未经授权请勿复制、传播或用于其他用途。</div>
+  </div>
+</footer>
 
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
@@ -589,8 +601,8 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
     wrap.id = 'saGate';
     wrap.innerHTML =
       '<div class="card">' +
-        '<div class="lg">店</div>' +
-        '<h2>店铺与子账号管理台</h2>' +
+        '<div class="lg">鲁</div>' +
+        '<h2 style="font-size:15.5px;line-height:1.35">济宁鲁睿科信息科技有限公司<br>线上平台管理系统</h2>' +
         '<div class="sub">内部使用，登录后查看数据</div>' +
         '<div class="tabs"><button data-t="login" class="on">登录</button><button data-t="reg">注册</button></div>' +
         '<div id="saLogin">' +
@@ -607,6 +619,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
         '</div>' +
         '<div class="err" id="saErr"></div>' +
         '<div class="note">这台设备登录一次就记住（存在本机浏览器里，清缓存后需重新登录）</div>' +
+        '<div class="note" style="margin-top:8px;color:#9aa6b8">© 2026 济宁鲁睿科信息科技有限公司　版权所有</div>' +
       '</div>';
     document.body.appendChild(wrap);
 
@@ -4480,7 +4493,7 @@ function copyText(txt){
 
 /* SECTION: backup / restore */
 function exportJson(){
-  var payload = { app: '店铺与子账号管理台', version: 1, exportedAt: todayText(), data: state };
+  var payload = { app: '济宁鲁睿科信息科技有限公司线上平台管理系统', version: 1, exportedAt: todayText(), data: state };
   download('店铺管理备份-' + stamp() + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
   toast('备份文件已导出', 'ok');
 }
@@ -4516,7 +4529,7 @@ function importJsonFile(file){
   reader.readAsText(file);
 }
 function makeSyncCode(){
-  var payload = { app: '店铺与子账号管理台', version: 1, exportedAt: todayText(), data: state };
+  var payload = { app: '济宁鲁睿科信息科技有限公司线上平台管理系统', version: 1, exportedAt: todayText(), data: state };
   var json = JSON.stringify(payload);
   var b64 = btoa(unescape(encodeURIComponent(json)));
   return 'SHOPADMIN1:' + b64;
