@@ -1,0 +1,4357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>店铺与子账号管理台 · 云端版</title>
+<style>
+/* SECTION: base */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f4f6fb; --panel:#ffffff; --line:#e2e8f2; --line-strong:#cfd8e6;
+  --text:#1b2432; --muted:#6b7891; --muted-2:#8c97a8;
+  --accent:#2f6bff; --accent-soft:#eaf0ff; --accent-deep:#1c4fd6;
+  --ok:#119a67; --ok-soft:#e6f7f0; --warn:#c98a05; --warn-soft:#fdf4e0;
+  --danger:#d94133; --danger-soft:#fdecea;
+  --radius:14px; --shadow:0 1px 2px rgba(20,32,60,.06),0 8px 24px rgba(20,32,60,.05);
+  /* 兼容早期样式里用到的 --r / --sh 简写（店群分组、号码台账表格依赖它们） */
+  --r:14px; --sh:0 1px 2px rgba(20,32,60,.06),0 8px 24px rgba(20,32,60,.05);
+}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:"PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+  font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font-family:inherit}
+/* SECTION: topbar */
+.topbar{
+  position:sticky; top:0; z-index:40; background:rgba(255,255,255,.94);
+  backdrop-filter:blur(10px); border-bottom:1px solid var(--line);
+}
+.topbar-inner{max-width:1360px;margin:0 auto;padding:8px 14px 0}
+.brand{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.logo{
+  width:26px;height:26px;border-radius:8px;flex:0 0 auto;
+  background:linear-gradient(135deg,#2f6bff,#12a0c9);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;
+}
+.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+.brand .sub{font-size:11.5px;color:var(--muted)}
+.save-hint{font-size:11.5px;color:var(--muted);margin-left:auto;white-space:nowrap;min-width:0}
+#syncText{display:inline-block;max-width:min(46vw,560px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.tabs{display:flex;gap:2px;overflow-x:auto;padding:7px 0 0;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  border:0;background:transparent;color:var(--muted);font-size:13.5px;padding:7px 12px;
+  border-radius:9px 9px 0 0;cursor:pointer;white-space:nowrap;position:relative;
+  min-height:36px;font-weight:500;
+}
+.tab:hover{color:var(--text);background:#f0f4fb}
+.tab.active{color:var(--accent);font-weight:700;background:var(--accent-soft)}
+.tab.active::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
+/* SECTION: layout */
+main{max-width:1360px;margin:0 auto;padding:12px 14px 60px}
+.section-head{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.section-head h2{font-size:16px;margin:0;font-weight:700}
+.section-head p{margin:0;font-size:12px;color:var(--muted);flex:1 1 200px;min-width:0}
+/* SECTION: cards & stat */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 12px;box-shadow:var(--shadow)}
+.stat .k{font-size:11.5px;color:var(--muted)}
+.stat .v{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-top:1px}
+.stat .v small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px;box-shadow:var(--shadow)}
+.panel h3{margin:0 0 9px;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-top:10px}
+/* SECTION: buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  border:1px solid var(--line-strong);background:#fff;color:var(--text);
+  font-size:13px;padding:7px 12px;border-radius:9px;cursor:pointer;
+  min-height:34px;font-weight:500;transition:.15s;white-space:nowrap;
+}
+.btn:hover{border-color:#a9b8d0;background:#f8fafd}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
+.btn.ghost-danger{color:var(--danger);border-color:#f0c3be}
+.btn.ghost-danger:hover{background:var(--danger-soft)}
+.btn.sm{font-size:12px;padding:4px 9px;min-height:28px;border-radius:7px}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap}
+/* SECTION: chips / badges */
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 8px;border-radius:999px;background:#eef2f8;color:#4a5c78;white-space:nowrap}
+.chip.pdd{background:#fdece9;color:#c2412f}
+.chip.tb{background:#fef0e6;color:#b8560d}
+.chip.jd{background:#fdeaea;color:#c0271d}
+.chip.dy{background:#eeeafd;color:#5b3fc4}
+.chip.al{background:#fef6e2;color:#a06a06}
+.chip.ks{background:#e8f6ec;color:#1a7a45}
+.chip.gray{background:#eef1f6;color:#5a6880}
+.badge-risk{background:var(--danger-soft);color:var(--danger);border-radius:999px;padding:1px 7px;font-size:11px}
+.badge-ok{background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:1px 7px;font-size:11px}
+.badge-warn{background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:1px 7px;font-size:11px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.2px}
+/* SECTION: toolbar */
+.toolbar{
+  display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:11px;
+  padding:7px 8px;margin-bottom:9px;box-shadow:var(--shadow);
+}
+.toolbar input[type=search],.toolbar input[type=text],.toolbar select{
+  border:1px solid var(--line-strong);border-radius:8px;padding:6px 9px;font-size:13px;
+  background:#fff;color:var(--text);min-height:34px;min-width:0;
+}
+.toolbar .grow{flex:1 1 160px;min-width:0}
+.toolbar input:focus,.toolbar select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.count-hint{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
+/* SECTION: shop list */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(268px,1fr));gap:9px}
+.shop-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:11px;
+  padding:10px 11px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;min-width:0;
+}
+.shop-card .row1{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.shop-card .name{font-size:14px;font-weight:700;margin:0;min-width:0;word-break:break-all}
+.shop-card .entity{font-size:11.5px;color:var(--muted);word-break:break-all}
+.kv{display:grid;grid-template-columns:64px minmax(0,1fr);gap:2px 7px;font-size:12px}
+.kv .k{color:var(--muted)}
+.kv .v{color:var(--text);word-break:break-all;min-width:0}
+.acc-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  border-top:1px dashed var(--line);padding-top:6px;cursor:pointer;
+  background:none;border-left:0;border-right:0;border-bottom:0;width:100%;
+  font-size:12.5px;color:var(--accent);min-height:30px;font-weight:600;
+}
+.acc-list{display:flex;flex-direction:column;gap:4px}
+.acc-item{
+  background:#f8fafd;border:1px solid var(--line);border-radius:8px;
+  padding:5px 7px;font-size:12px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;
+}
+.acc-item .nm{font-weight:600;min-width:0;word-break:break-all}
+.card-actions{display:flex;gap:5px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+.slot-tag{font-size:10.5px;background:var(--accent-soft);color:var(--accent);border-radius:5px;padding:1px 5px;white-space:nowrap}
+/* SECTION: table */
+.table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow-x:auto;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;min-width:820px;font-size:12.5px}
+th,td{padding:6px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f7f9fd;font-weight:600;font-size:12px;color:var(--muted);position:sticky;top:0;white-space:nowrap}
+tbody tr:hover{background:#fafbfe}
+td.nowrap{white-space:nowrap}
+/* SECTION: device */
+.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.device-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+.device-card .dname{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sim-row{display:flex;gap:9px;align-items:flex-start}
+.sim-label{font-size:11px;font-weight:700;color:var(--muted);background:#f0f4fb;border-radius:7px;padding:3px 7px;flex:0 0 auto;margin-top:2px}
+.sim-body{min-width:0;flex:1 1 auto}
+.sim-num{font-size:14px;font-weight:600}
+.sim-shops{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+/* SECTION: phone ledger */
+.phone-row{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.phone-row:last-child{border-bottom:0}
+.phone-main{flex:1 1 260px;min-width:0}
+.phone-num{font-size:15px;font-weight:700;letter-spacing:.4px}
+.phone-meta{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+.phone-side{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:0 0 auto}
+/* SECTION: empty & risk */
+.empty{text-align:center;padding:34px 16px;color:var(--muted);font-size:13.5px}
+.empty strong{display:block;color:var(--text);font-size:15px;margin-bottom:5px}
+.risk-item{display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:flex-start}
+.risk-item:last-child{border-bottom:0}
+.risk-dot{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:0 0 auto;margin-top:7px}
+.risk-dot.danger{background:var(--danger)}
+.risk-txt{min-width:0;word-break:break-all}
+.risk-txt .t{font-weight:600}
+.risk-txt .d{color:var(--muted);font-size:12px}
+/* SECTION: bar chart */
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar-line{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:12.5px}
+.bar-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bar-track{background:#eef2f8;border-radius:6px;height:9px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,#5b8cff,#2f6bff);border-radius:6px}
+.bar-fill.alt{background:linear-gradient(90deg,#57c4a3,#119a67)}
+/* SECTION: modal */
+.overlay{
+  position:fixed;inset:0;background:rgba(18,26,40,.42);z-index:80;
+  display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow-y:auto;
+}
+.modal{
+  background:var(--panel);border-radius:16px;width:100%;max-width:660px;
+  box-shadow:0 20px 60px rgba(10,20,40,.28);margin:auto;
+}
+.modal-head{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;border-radius:16px 16px 0 0;z-index:2}
+.modal-head h3{margin:0;font-size:16px;font-weight:700;flex:1;min-width:0}
+.modal-body{padding:16px 18px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:#fff;border-radius:0 0 16px 16px;flex-wrap:wrap}
+.close-x{border:0;background:#f2f5fa;border-radius:9px;width:34px;height:34px;font-size:17px;cursor:pointer;color:var(--muted);line-height:1}
+.close-x:hover{background:#e6ecf6;color:var(--text)}
+/* SECTION: form */
+.field{margin-bottom:11px;min-width:0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.field input,.field select,.field textarea{
+  width:100%;border:1px solid var(--line-strong);border-radius:9px;padding:9px 11px;
+  font-size:15px;background:#fff;color:var(--text);min-height:42px;
+}
+.field textarea{min-height:64px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 12px}
+.form-grid .full{grid-column:1/-1}
+.acc-block{background:#f8fafd;border:1px solid var(--line);border-radius:11px;padding:11px;margin-bottom:9px}
+.acc-block .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.acc-block .top .idx{font-size:11.5px;font-weight:700;color:var(--muted);flex:1}
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 9px}
+.mini-grid .field input{font-size:14px;min-height:38px;padding:7px 9px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
+/* SECTION: backup */
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.bk-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px;box-shadow:var(--shadow)}
+.bk-card h3{margin:0 0 4px;font-size:14.5px}
+.bk-card p{margin:0 0 11px;font-size:12.5px;color:var(--muted);line-height:1.65}
+.code-box{
+  width:100%;min-height:96px;border:1px solid var(--line-strong);border-radius:10px;
+  padding:9px 11px;font-size:12px;font-family:ui-monospace,Consolas,monospace;
+  resize:vertical;background:#fbfcfe;color:#3a4a63;
+}
+/* SECTION: toast */
+#toastRoot{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:calc(100% - 32px);max-width:420px}
+.toast{
+  background:#1f2a3c;color:#fff;font-size:13px;padding:10px 16px;border-radius:11px;
+  box-shadow:0 8px 28px rgba(10,20,40,.3);opacity:0;transform:translateY(8px);
+  transition:.22s;max-width:100%;word-break:break-all;text-align:center;
+}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{background:#0f7a54}
+.toast.err{background:#b8342a}
+/* SECTION: photo overview */
+.mini-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:12px}
+.mini-stat{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 11px;box-shadow:var(--shadow)}
+.mini-stat .mk{font-size:11.5px;color:var(--muted)}
+.mini-stat .mv{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.mini-stat .mv small{font-size:11px;font-weight:500;color:var(--muted);margin-left:2px}
+.seg{display:inline-flex;background:#eef2f8;border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;font-size:12.5px;padding:6px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:500;min-height:32px}
+.seg button.on{background:#fff;color:var(--accent);font-weight:700;box-shadow:0 1px 3px rgba(20,32,60,.1)}
+.pgrp{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.ptag{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:2px 6px;border-radius:6px;background:#eef2f8;color:#4a5c78;max-width:100%;word-break:break-all}
+.ptag.pdd{background:#fdece9;color:#c2412f}
+.ptag.tb{background:#fef0e6;color:#b8560d}
+.ptag.jd{background:#fdeaea;color:#c0271d}
+.ptag.dy{background:#eeeafd;color:#5b3fc4}
+.ptag.other{background:#eef1f6;color:#5a6880}
+.sim-block{background:#f8fafd;border:1px solid var(--line);border-radius:10px;padding:8px 9px;margin-top:6px}
+.sim-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.count-pill{font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 7px;font-weight:600}
+.warn-pill{font-size:11px;background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:1px 7px}
+.ptable{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow-x:auto;box-shadow:var(--sh)}
+.ptable table{min-width:840px}
+.role-chip{font-size:11px;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.role-chip.reg{background:#eaf0ff;color:#1c4fd6}
+.role-chip.wit{background:#fdf4e0;color:#9a6a05}
+.role-chip.acc{background:#e6f7f0;color:#0f7a54}
+.role-chip.none{background:var(--danger-soft);color:var(--danger)}
+.empty-slot{border:1px dashed var(--line-strong);border-radius:9px;padding:7px 9px;color:var(--muted-2);font-size:12.5px;text-align:center;cursor:pointer}
+.empty-slot:hover{border-color:var(--accent);color:var(--accent)}
+
+/* SECTION: shop group */
+.grp{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:11px;overflow:hidden}
+.grp-hd{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:pointer;flex-wrap:wrap;background:#fbfcfe}
+.grp-hd:hover{background:#f5f8fd}
+.grp-title{font-size:14.5px;font-weight:700;min-width:0;word-break:break-all;flex:1 1 auto}
+.grp-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.grp-body{padding:0 13px 13px;display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:9px}
+.mini-shop{border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:#fff;min-width:0}
+.mini-shop .ms-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.mini-shop .ms-nm{font-size:13.5px;font-weight:700;word-break:break-all;min-width:0}
+.mini-shop .ms-row{font-size:11.5px;color:var(--muted);word-break:break-all;margin-top:2px}
+.mini-shop .ms-act{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+.acc-card{cursor:pointer;transition:.14s}
+.acc-card:hover{border-color:var(--accent);box-shadow:0 3px 12px rgba(20,32,60,.1);transform:translateY(-1px)}
+.health{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;padding:1px 6px;border-radius:5px}
+.health.ok{background:var(--ok-soft);color:var(--ok)}
+.health.warn{background:var(--warn-soft);color:var(--warn)}
+.health.bad{background:var(--danger-soft);color:var(--danger)}
+.batch-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fffbef;border:1px solid #f0e0b8;border-radius:11px;padding:9px 11px;margin-bottom:11px;font-size:13px}
+.batch-bar.danger{background:var(--danger-soft);border-color:#f0c3be}
+.chk{border:1px solid var(--line-strong);background:#fff;border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer;min-height:34px}
+.chk.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.selbox{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex:0 0 auto}
+
+/* SECTION: ticket */
+.tk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:10px}
+.tk-stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:var(--shadow);cursor:pointer;transition:.15s}
+.tk-stat:hover{border-color:var(--accent);transform:translateY(-1px)}
+.tk-stat .tk{font-size:11px;color:var(--muted)}
+.tk-stat .tv{font-size:20px;font-weight:700;letter-spacing:-.4px}
+.tk-stat.wait .tv{color:#c98a05}
+.tk-stat.doing .tv{color:#2f6bff}
+.tk-stat.done .tv{color:#119a67}
+.tk-stat.archive .tv{color:#8c97a8}
+.tk-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(258px,1fr));gap:9px;align-items:start}
+.tk-col{background:#f7f9fd;border:1px solid var(--line);border-radius:11px;padding:9px;min-width:0}
+.tk-col-hd{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:12.5px;font-weight:700}
+.tk-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.tk-card{background:#fff;border:1px solid var(--line);border-left:3px solid #cfd8e6;border-radius:9px;padding:8px 9px;margin-bottom:7px;cursor:pointer;transition:.14s;min-width:0}
+.tk-card:hover{box-shadow:0 3px 10px rgba(20,32,60,.09);transform:translateY(-1px)}
+.tk-card.p-紧急{border-left-color:#d94133;background:#fffafa}
+.tk-card.p-高{border-left-color:#e07b39;background:#fffdfa}
+.tk-card.p-中{border-left-color:#2f6bff}
+.tk-card.p-低{border-left-color:#8c97a8}
+.tk-card.done{opacity:.72;background:#f4fbf7;border-left-color:#119a67}
+.tk-card.archived{opacity:.6;background:#f6f7f9;border-left-color:#b9c3d3}
+.tk-ttl{font-size:13px;font-weight:600;margin-bottom:3px;word-break:break-all;line-height:1.35}
+.tk-meta{font-size:11px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tk-row{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}
+.tk-row .k{color:var(--muted);min-width:52px}
+.tk-row .v{min-width:0;word-break:break-all}
+.tk-empty{text-align:center;color:var(--muted-2);font-size:12px;padding:14px 6px}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.badge.pri-紧急{background:#fdecea;color:#d94133;font-weight:700}
+.badge.pri-高{background:#fdf0e6;color:#b8560d}
+.badge.pri-中{background:#eaf0ff;color:#1c4fd6}
+.badge.pri-低{background:#eef1f6;color:#5a6880}
+.badge.st-待处理{background:#fdf4e0;color:#9a6a05}
+.badge.st-进行中{background:#eaf0ff;color:#1c4fd6}
+.badge.st-已完成{background:#e6f7f0;color:#0f7a54}
+.badge.st-已归档{background:#eef1f6;color:#5a6880}
+.badge.st-已取消{background:#f6f7f9;color:#8c97a8}
+
+/* SECTION: dense 紧凑模式（默认开启，可在右上角切回宽松） */
+body.dense .stat{padding:7px 10px}
+body.dense .stat .v{font-size:19px}
+body.dense .panel{padding:10px 11px}
+body.dense .shop-card{padding:8px 9px;gap:4px}
+body.dense .shop-card .name{font-size:13.5px}
+body.dense .grp{margin-bottom:8px}
+body.dense .grp-hd{padding:8px 11px}
+body.dense .grp-body{padding:0 11px 11px;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:7px}
+body.dense .mini-shop{padding:7px 8px}
+body.dense .mini-shop .ms-act{margin-top:5px}
+body.dense .device-card{padding:10px 11px;gap:7px}
+body.dense .bk-card{padding:11px 12px}
+body.dense .toolbar{padding:6px 7px;margin-bottom:7px}
+body.dense table th,body.dense table td{padding:4px 8px}
+body.dense .tk-card{padding:6px 8px;margin-bottom:5px}
+body.dense .tk-col{padding:7px}
+body.dense .phone-row{padding:8px 0}
+body.dense .two-col{gap:8px;margin-top:8px}
+body.dense .section-head{margin-bottom:7px}
+body.dense .acc-item{padding:4px 6px}
+/* SECTION: responsive */
+@media (max-width:720px){
+  main{padding:14px 12px 90px}
+  .topbar-inner{padding:10px 12px 0}
+  .brand h1{font-size:15px}
+  .save-hint{font-size:11px}
+  .shop-grid{grid-template-columns:1fr}
+  .device-grid{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:repeat(2,1fr);gap:8px}
+  .stat .v{font-size:21px}
+  .toolbar{padding:9px}
+  .toolbar .grow{flex:1 1 100%}
+  .modal-body{padding:13px}
+  .modal-head,.modal-foot{padding:12px 13px}
+  .overlay{padding:0;align-items:flex-end}
+  .modal{max-width:none;border-radius:16px 16px 0 0;max-height:94vh;overflow-y:auto}
+  .modal-foot{border-radius:0}
+  .toast{font-size:12.5px}
+}
+</style>
+</head>
+<body>
+<!-- SECTION: topbar -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo">店</div>
+      <div>
+        <h1>店铺与子账号管理台</h1>
+        <div class="sub">店铺 · 子账号 · 手机双卡 · 号码台账</div>
+      </div>
+      <div class="save-hint" style="display:flex;align-items:center;gap:6px"><span id="syncDot" style="width:7px;height:7px;border-radius:50%;background:#b9c3d3;flex:0 0 auto"></span><span id="syncText">正在连接云端…</span></div>
+      <button class="btn sm" id="densityBtn" title="在紧凑 / 宽松之间切换" onclick="toggleDensity()">紧凑</button>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+
+<!-- SECTION: main -->
+<main id="main"></main>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+/* ===== 云端同步适配层（GitHub Gist + 本机保存令牌）=====
+   数据存在一个私有 Gist 里；令牌不写在页面里（写进公开页面会被 GitHub 自动吊销），
+   而是每台设备第一次打开时粘贴一次，存在本机浏览器里，之后自动记住。
+   与客服知识库同一套思路：Gist 存数据，网页放 GitHub Pages。 */
+(function () {
+  var CFG = {
+    gistId: '7e144cd367b43e78c6b5f82be32aa455',
+    file: 'shop_admin_data.json',
+    key: 'SA_GH_TOKEN'
+  };
+  var nativeFetch = window.fetch.bind(window);
+  var lastEtag = null;
+  var lastRev = 0;
+  var lastCheck = 0;
+
+  function token() {
+    try { return (localStorage.getItem(CFG.key) || '').trim(); } catch (e) { return ''; }
+  }
+  function setToken(t) {
+    try { localStorage.setItem(CFG.key, t.trim()); } catch (e) {}
+  }
+  function api(url, opts) {
+    opts = opts || {};
+    var h = {
+      Authorization: 'token ' + token(),
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json; charset=utf-8'
+    };
+    if (opts.headers) for (var k in opts.headers) h[k] = opts.headers[k];
+    opts.headers = h;
+    opts.cache = 'no-store';
+    return nativeFetch(url, opts);
+  }
+  function jres(obj) {
+    return Promise.resolve(new Response(JSON.stringify(obj), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    }));
+  }
+  function stamp(t) {
+    if (!t) return '';
+    var d = new Date(t);
+    if (isNaN(d.getTime())) return String(t);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+      p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function fail(r) {
+    return r.text().then(function (t) {
+      var m = '云端 ' + r.status;
+      try {
+        var j = JSON.parse(t);
+        if (j && j.message) m += '：' + j.message;
+      } catch (e) { m += '：' + String(t).slice(0, 120); }
+      if (r.status === 401) m = '令牌无效或已被 GitHub 吊销，请重新粘贴';
+      throw new Error(m);
+    });
+  }
+  function parseGist(j) {
+    var f = j.files && j.files[CFG.file];
+    if (!f) throw new Error('Gist 里没有 ' + CFG.file);
+    if (f.truncated) throw new Error('云端数据过大，读取失败');
+    return JSON.parse(f.content || '{}');
+  }
+  function getGist(etag) {
+    var opt = { headers: {} };
+    if (etag) opt.headers['If-None-Match'] = etag;
+    return api('https://api.github.com/gists/' + CFG.gistId, opt);
+  }
+  function putGist(obj) {
+    var files = {};
+    files[CFG.file] = { content: JSON.stringify(obj) };
+    return api('https://api.github.com/gists/' + CFG.gistId, {
+      method: 'PATCH',
+      body: JSON.stringify({ files: files })
+    });
+  }
+  function readCloud() {
+    return getGist(null).then(function (r) {
+      if (!r.ok) return fail(r);
+      var et = r.headers.get('ETag');
+      if (et) lastEtag = et;
+      return r.json();
+    }).then(function (j) {
+      var o = parseGist(j);
+      var d = (o && o.data) || {};
+      var empty = !d.shops || !d.shops.length;
+      var data = empty
+        ? { shops: [], accounts: [], devices: [], tickets: [], reminders: [], records: [] }
+        : d;
+      lastRev = Number(o.rev) || Number(new Date(j.updated_at)) || 0;
+      lastCheck = Date.now();
+      data.loadedAt = stamp(j.updated_at);
+      data.rev = lastRev;
+      return { rev: lastRev, loadedAt: stamp(j.updated_at), data: data };
+    });
+  }
+
+  /* ---- 首次使用：粘贴令牌的小卡片 ---- */
+  var asked = false;
+  function askToken(msg) {
+    if (asked) return;
+    asked = true;
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px;font:14px "PingFang SC","Microsoft YaHei",Arial,sans-serif';
+    wrap.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.25)">' +
+      '<div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:6px">这台设备第一次用，粘贴一次令牌</div>' +
+      '<div style="color:#475569;line-height:1.7;font-size:13px;margin-bottom:14px">令牌只存在这台电脑的浏览器里，不会写进网页。<br>' +
+      '获取方式：GitHub → 头像 → Settings → Developer settings → Personal access tokens (classic) → Generate new token，勾选 <b>gist</b> 即可，有效期建议选 No expiration。</div>' +
+      (msg ? '<div style="color:#b91c1c;font-size:13px;margin-bottom:10px">' + msg + '</div>' : '') +
+      '<input id="saTok" placeholder="粘贴 ghp_ 开头的令牌" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;outline:none">' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">' +
+      '<a href="https://github.com/settings/tokens/new" target="_blank" style="color:#2563eb;text-decoration:none;font-size:13px;align-self:center;margin-right:auto">去生成令牌</a>' +
+      '<button id="saSave" style="background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 18px;font-size:13px;cursor:pointer">保存并进入</button></div>' +
+      '<div id="saTip" style="color:#64748b;font-size:12px;margin-top:10px;min-height:16px"></div></div>';
+    document.body.appendChild(wrap);
+    var input = wrap.querySelector('#saTok');
+    var tip = wrap.querySelector('#saTip');
+    setTimeout(function () { input.focus(); }, 60);
+    wrap.querySelector('#saSave').onclick = function () {
+      var v = (input.value || '').trim();
+      if (!v) { tip.textContent = '还没粘贴'; return; }
+      tip.textContent = '正在校验…';
+      nativeFetch('https://api.github.com/gists/' + CFG.gistId, {
+        headers: { Authorization: 'token ' + v, Accept: 'application/vnd.github+json' }
+      }).then(function (r) {
+        if (r.status === 401) throw new Error('令牌无效');
+        if (!r.ok) throw new Error('校验失败 ' + r.status);
+        setToken(v);
+        location.reload();
+      }).catch(function (e) { tip.textContent = e.message; });
+    };
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') wrap.querySelector('#saSave').click(); });
+  }
+
+  window.fetch = function (input, init) {
+    var url = (typeof input === 'string') ? input : ((input && input.url) || '');
+    if (url.indexOf('/api/') < 0) return nativeFetch(input, init);
+    if (!token()) {
+      askToken('');
+      return jres({ ok: false, error: '还没设置令牌' });
+    }
+
+    if (url.indexOf('/api/load') >= 0) {
+      return readCloud()
+        .then(function (r) { return { ok: true, data: r.data }; })
+        .then(jres)
+        .catch(function (e) {
+          if (e.message.indexOf('令牌') >= 0) { try { localStorage.removeItem(CFG.key); } catch (x) {} askToken(e.message); }
+          return jres({ ok: false, error: e.message });
+        });
+    }
+
+    if (url.indexOf('/api/save') >= 0) {
+      var payload = null;
+      try { payload = JSON.parse((init && init.body) || 'null'); } catch (e) {}
+      if (!payload || !payload.shops) return jres({ ok: false, error: '保存内容为空' });
+      return readCloud().then(function (r) {
+        return putGist({ rev: r.rev + 1, updatedAt: new Date().toISOString(), data: payload });
+      }).then(function (r) {
+        if (!r.ok) return fail(r);
+        return r.json();
+      }).then(function (j) {
+        lastRev = lastRev + 1;
+        lastCheck = Date.now();
+        return { ok: true, data: { loadedAt: stamp(j.updated_at), rev: lastRev } };
+      }).then(jres).catch(function (e) { return jres({ ok: false, error: e.message }); });
+    }
+
+    if (url.indexOf('/api/rev') >= 0) {
+      if (Date.now() - lastCheck < 15000) return jres({ ok: true, rev: lastRev });
+      lastCheck = Date.now();
+      return getGist(lastEtag).then(function (r) {
+        if (r.status === 304) return { ok: true, rev: lastRev };
+        if (!r.ok) return fail(r);
+        var et = r.headers.get('ETag');
+        if (et) lastEtag = et;
+        return r.json().then(function (j) {
+          var o = (function () { try { return parseGist(j); } catch (e) { return {}; } })();
+          lastRev = Number(o.rev) || Number(new Date(j.updated_at)) || lastRev;
+          return { ok: true, rev: lastRev };
+        });
+      }).then(jres).catch(function () { return jres({ ok: false, rev: lastRev }); });
+    }
+
+    if (url.indexOf('/api/net') >= 0) {
+      return jres({ ok: true, ip: '', port: 0, url: location.origin + location.pathname, local: location.href });
+    }
+    return jres({ ok: false, error: 'not found' });
+  };
+})();
+</script>
+<script>
+/* SECTION: helpers */
+function h(tag, props, kids){
+  var e = document.createElement(tag);
+  // 兼容只传两个参数、且第二个参数是子元素/子元素数组的写法
+  if (kids === undefined && props && (props instanceof Node || Array.isArray(props))) {
+    kids = props;
+    props = null;
+  }
+  if (props && typeof props === 'object' && !(props instanceof Node) && !Array.isArray(props)) {
+    for (var k in props) {
+      if (!Object.prototype.hasOwnProperty.call(props, k)) continue;
+      var v = props[k];
+      if (v === null || v === undefined) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k === 'style' && typeof v === 'object') { for (var s in v) e.style[s] = v[s]; }
+      else if (k.slice(0,2) === 'on' && typeof v === 'function') e.addEventListener(k.slice(2).toLowerCase(), v);
+      else e.setAttribute(k, v);
+    }
+  }
+  if (kids) {
+    var arr = Array.isArray(kids) ? kids : [kids];
+    arr.forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      e.appendChild((typeof c === 'string' || typeof c === 'number') ? document.createTextNode(String(c)) : c);
+    });
+  }
+  return e;
+}
+function uid(){ return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function normPhone(p){ return String(p || '').replace(/[\s\-()（）]/g, ''); }
+function pad2(n){ return n < 10 ? '0' + n : String(n); }
+function stamp(){
+  var d = new Date();
+  return d.getFullYear() + pad2(d.getMonth()+1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes());
+}
+function todayText(){
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
+/* SECTION: seed data */
+/* 字段顺序：[平台, 店铺名称, 主体, 商家ID, 证件号, 注册手机号, 注册邮箱, 绑定银行卡, 提现手机号, 绑定支付宝, 登录工位, 子账号] */
+var ENT = {
+  E1:'李悦（嘉祥飞悦大数据中心）',
+  E2:'张秀娟（嘉祥地波数码科技服务中心）',
+  E3:'张爱玲（嘉祥腾智电子产品中心）',
+  E4:'李兴广（嘉祥广云五金店）',
+  E5:'李兴文（嘉祥县腾悦百货商店）',
+  E6:'济宁鲁睿科信息技术有限公司',
+  E7:'济宁儒智芯信息技术有限公司',
+  E8:'李良腾',
+  E9:'山东省腾悦商贸有限公司'
+};
+var IDN = {
+  E1:'370829200601200662', E2:'370829198210192060', E3:'370829195912120623',
+  E4:'370829198712140674', E5:'370829198304290630', E6:'91370829MA952P1R48',
+  E7:'91370829MAK48GYP55', E8:'', E9:'91370829MA3QJQ8YXH'
+};
+var CARD_JS = '6215340300228402823 中国建设银行股份有限公司嘉祥支行';
+var CARD_YH = '6217002210008090042 中国建设银行股份有限公司嘉祥华府支行';
+var CARD_LXG = '6217002190012423910 中国建设银行股份有限公司烟台福海路支行';
+var CARD_NH = '6228481339128110476 中国农业银行';
+var CARD_JN = '6231160001008831793 济宁银行股份有限公司';
+var CARD_YZ = '6217994610052209341 中国邮政储蓄银行嘉祥县火车站营业所';
+
+var SEED_SHOPS = [
+  ['拼多多','阿悦科技','E1','',IDN.E1,'13012612263','','建行6215340300226401256','15668192263','','',[
+    ['阿悦甄选客服1','15969799120','兴广','','']]],
+  ['拼多多','润领甄选','E1','',IDN.E1,'15063759606','',CARD_YZ,'15263732263','','',[
+    ['润领甄选管理','15763719163','贾明月','','贾明月'],
+    ['润领甄选客服1','15315186809','魏金平','','魏金平']]],
+  ['拼多多','腾锐科技','E1','',IDN.E1,'16768796567','','建行6215340300226401256','15668192263','','',[
+    ['阿悦甄选12','17564119122','韩淑文','','韩轲']]],
+  ['拼多多','鲁汇科技','E1','',IDN.E1,'19256281970','',CARD_YZ,'15263732263','','',[]],
+
+  ['拼多多','万家旺数码科技','E2','',IDN.E2,'16678920555','',CARD_YH,'13275372181','','',[
+    ['万家旺数码科技客服3','13345133660','张祎','','张祎'],
+    ['万家旺数码科技客服13','13395374441','商亚茹','','商亚茹'],
+    ['万家旺数码科技客服2','15634468581','张爱玲','','郝金平'],
+    ['万家旺数码科技客服1','18074185347','本司','','姚艳春']]],
+  ['拼多多','悦腾科技','E2','',IDN.E2,'13275372181','951620357@qq.com',CARD_YH,'13275372181','','',[
+    ['悦腾科技客服4','13345133660','张祎','','张祎'],
+    ['悦腾科技客服3','18764782181','本司','','郝红霞'],
+    ['悦腾科技客服2','19811725394','韩轲','','韩轲'],
+    ['悦腾科技客服1','13395374441','商亚茹','','商亚茹']]],
+  ['淘宝','腾悦天线厂','E2','',IDN.E2,'','','','','','',[]],
+  ['淘宝','鲁诚数码店','E2','',IDN.E2,'','','','','','',[]],
+  ['京东','瑞克数码小店','E2','',IDN.E2,'','','','','','',[]],
+  ['抖店','永华优品','E2','',IDN.E2,'','','','','','',[]],
+
+  ['拼多多','华裕电子科技','E3','',IDN.E3,'19100475786','',CARD_JS,'19100475786','','',[
+    ['华裕电子科技客服1','18119953024','潇潇','','贾明月'],
+    ['华裕电子科技慧经营','13153746806','潇潇','','丽']]],
+  ['拼多多','华顺电子','E3','',IDN.E3,'','',CARD_JS,'19100475786','','',[]],
+  ['拼多多','嘉宏科技','E3','',IDN.E3,'16710137399','',CARD_JS,'19100475786','','',[
+    ['嘉宏科技客服1','19912621024','二大娘','','潇潇']]],
+  ['拼多多','瑞克科技','E3','',IDN.E3,'13355190383','',CARD_JS,'19100475786','','',[
+    ['瑞克科技客服1','18119953024','潇潇','','贾明月'],
+    ['瑞克科技慧经营','13153746806','潇潇','','丽']]],
+  ['抖店','慧玲科技','E3','',IDN.E3,'','','','','','',[]],
+  ['淘宝','华顺电子科技厂','E3','',IDN.E3,'19153737272','',CARD_JS,'19100475786','','',[
+    ['华顺电子科技厂客服2','15315186809','魏金平','','魏金平']]],
+
+  ['拼多多','嘉利特','E4','',IDN.E4,'15615374626','tengyuebaihuo@sina.com',CARD_LXG,'15615374626','','',[
+    ['嘉利特客服5','13345133660','张祎','','张祎'],
+    ['嘉利特客服4','19811725394','韩轲','','韩轲'],
+    ['嘉利特客服3','18764782181','本司','','郝红霞'],
+    ['嘉利特客服2','13395374441','商亚茹','','商亚茹'],
+    ['嘉利特客服1','18047185347','本司','','姚艳春']]],
+  ['拼多多','永嘉数码科技','E4','',IDN.E4,'15063756851','',CARD_LXG,'15615374626','','',[
+    ['永嘉数码科技慧经营','15315186809','魏金平','','魏金平'],
+    ['永嘉数码科技客服2','15153750153','商梦凡','','商梦凡'],
+    ['永嘉数码科技客服1','13395374441','商亚茹','','商亚茹']]],
+  ['拼多多','酷视科技','E4','',IDN.E4,'13362609459','',CARD_LXG,'15615374626','','',[
+    ['酷视科技客服2','19811725394','韩轲','','韩轲'],
+    ['酷视科技管理','15634468581','张爱玲','','郝金平'],
+    ['酷视科技客服1','19811725393','韩淑文','','韩淑文']]],
+  ['淘宝','嘉利特科技','E4','',IDN.E4,'','','','','','',[]],
+
+  ['拼多多','开博视科技','E5','',IDN.E5,'13280097616','615681377@qq.com',CARD_NH,'15668132563','','',[
+    ['开博视科技客服21','17564119122','韩淑文','','韩轲'],
+    ['开博视科技客服2','15634468581','张爱玲','','郝金平'],
+    ['开博视科技客服3','18764782181','本司','','郝红霞']]],
+  ['拼多多','腾悦优品','E5','',IDN.E5,'15263732263','615681377@qq.com',CARD_JN,'15668132263','','',[
+    ['腾悦优品客服3','17564119122','韩淑文','','韩轲'],
+    ['腾悦优品客服','18764782181','我司','','郝红霞'],
+    ['腾悦优品客服2','15668192263','李良腾','','李兴文'],
+    ['腾悦优品客服1','18074185347','我司','','姚艳春']]],
+  ['拼多多','腾润科技','E5','',IDN.E5,'15668132263','','6217002210030161902 中国建设银行股份有限公司嘉祥华府支行','','','',[
+    ['腾润科技客服5','13345133660','张祎','','张祎'],
+    ['腾润科技客服4','19811725394','韩轲','','韩轲'],
+    ['腾润科技客服3','18764782181','我司','','郝红霞'],
+    ['腾润科技客服2','15668192263','李良腾','','李兴文'],
+    ['腾润科技客服1','18074185347','本司','','姚艳春']]],
+  ['拼多多','鲁华电子科技','E5','',IDN.E5,'13012606268','',CARD_JN,'15668132263','','',[
+    ['鲁华电子科技客服','13345133660','张祎','','张祎'],
+    ['鲁华电子科技客服2','15315186809','魏金平','','魏金平'],
+    ['鲁华电子科技客服1','19811725394','韩轲','','韩轲']]],
+  ['淘宝','鲁诚电子','E5','',IDN.E5,'','','','','','',[]],
+  ['淘宝','鲁诚数码工厂企业店','E5','',IDN.E5,'','','','','','',[]],
+  ['淘宝','腾悦优品数码企业店','E5','',IDN.E5,'','','','','','',[]],
+  ['京东','数字电视服务中心','E5','',IDN.E5,'','','','','','',[]],
+  ['京东','凌科智能设备服务中心','E5','',IDN.E5,'','','','','','',[]],
+  ['京东','鲁睿科','E5','273079894',IDN.E5,'16678920555','','','','','',[
+    ['鲁睿科-管理','15668192263','李良腾','','李兴文']]],
+  ['1688','嘉祥县腾悦百货商店','E5','',IDN.E5,'','','','','','',[]],
+  ['抖店','数字电视服务中心','E5','',IDN.E5,'','','','','','',[]],
+  ['抖店','凌科数码','E5','',IDN.E5,'','','','','','',[]],
+
+  ['拼多多','永华甄选','E6','',IDN.E6,'17662105886','',CARD_NH,'15668132263','','',[
+    ['永华甄选客服','17564119122','韩淑文','','韩轲'],
+    ['永华甄选客服2','19811725393','韩淑文','','韩淑文'],
+    ['永华甄选客服1','18074185347','本司','','姚艳春']]],
+  ['惊喜自营','鲁睿科惊喜自营工厂店','E6','',IDN.E6,'','','','','','',[]],
+  ['1688','鲁睿科供应链','E6','',IDN.E6,'','','','','','',[]],
+  ['1688','鲁睿科信息技术','E6','',IDN.E6,'','','','','','',[]],
+
+  ['淘宝','腾信智能','E8','',IDN.E8,'','','','','','',[]],
+
+  ['京喜','润芯智能店','E7','',IDN.E7,'13275372181','',CARD_YH,'13275372181','','',[
+    ['润芯智能管理','15668132263','李兴文','','李兴文']]],
+  ['淘工厂','济宁儒智芯信息技术有限公司','E7','',IDN.E7,'','','','','','',[]],
+
+  ['拼多多','鲁睿科数码旗舰店','E9','',IDN.E9,'19353088901','','','','','',[
+    ['鲁睿科数码官方旗舰店客服3','18764782181','我司','','郝红霞'],
+    ['鲁睿科数码官方旗舰店客服2','15668192263','李良腾','','李兴文'],
+    ['鲁睿科数码官方旗舰店客服1','18074185347','本司','','姚艳春']]]
+];
+
+function seedState(){
+  var shops = SEED_SHOPS.map(function (r) {
+    return {
+      id: uid(),
+      platform: r[0], name: r[1], entity: r[2],
+      entityName: ENT[r[2]] || '',
+      merchantId: r[3], idNo: r[4], regPhone: r[5], email: r[6],
+      bankCard: r[7], withdrawPhone: r[8], alipay: r[9], workstation: r[10],
+      note: '',
+      accounts: (r[11] || []).map(function (a) {
+        return { id: uid(), name: a[0], phone: a[1], holder: a[2], email: a[3], realName: a[4], note: '' };
+      })
+    };
+  });
+  return {
+    version: 1,
+    updatedAt: todayText(),
+    shops: shops,
+    devices: [
+      { id: uid(), name: '手机 1', brand: '', sim1: '', sim2: '', note: '点右上角编辑，把两张卡的号码填进卡槽' },
+      { id: uid(), name: '手机 2', brand: '', sim1: '', sim2: '', note: '' }
+    ],
+    phoneMeta: {}
+  };
+}
+
+/* SECTION: state */
+var LS_KEY = 'shopAdmin.v1';
+var state = null;
+var view = 'overview';
+var filters = { shopQ: '', shopPlatform: '', shopEntity: '', accQ: '', accShop: '', phoneQ: '' };
+var expanded = {};
+var saveTimer = null;
+var LS_DENSE = 'shopAdmin.dense';
+
+/* 紧凑 / 宽松显示：默认紧凑，选择记在本机 */
+function applyDensity(on){
+  document.body.classList.toggle('dense', !!on);
+  var b = document.getElementById('densityBtn');
+  if (b) b.textContent = on ? '紧凑' : '宽松';
+  try { localStorage.setItem(LS_DENSE, on ? '1' : '0'); } catch (e) {}
+}
+function toggleDensity(){
+  applyDensity(!document.body.classList.contains('dense'));
+}
+
+/* ===== 云端同步 ===== */
+var cloudOn = false;
+var lastSync = '';
+var knownRev = null;
+var savingNow = false;
+var pendingSave = false;
+var booted = false;
+
+function setSyncState(kind, text, detail){
+  var dot = document.getElementById('syncDot');
+  var t = document.getElementById('syncText');
+  if (dot) dot.className = 'dot' + (kind ? ' ' + kind : '');
+  if (t) {
+    t.textContent = text;
+    t.title = detail || text;
+  }
+}
+
+function rowsToObjects(key, rows){
+  var cols = COLS[key];
+  if (!rows || !rows.length) return [];
+  var header = (rows[0] || []).map(function (c) { return String(c || '').trim(); });
+  var known = 0;
+  cols.forEach(function (c) { if (header.indexOf(c) >= 0) known++; });
+  var hasHeader = known >= 1;
+  var idx = {};
+  cols.forEach(function (c) {
+    var j = header.indexOf(c);
+    if (j >= 0) idx[c] = j;
+  });
+  var out = [];
+  (hasHeader ? rows.slice(1) : rows).forEach(function (r) {
+    if (!r || !r.length) return;
+    var blank = r.every(function (c) { return String(c || '').trim() === ''; });
+    if (blank) return;
+    var o = {};
+    cols.forEach(function (c, i) {
+      var j = hasHeader ? idx[c] : i;
+      var v = (j === undefined) ? '' : r[j];
+      o[c] = String(v === undefined || v === null ? '' : v).trim();
+    });
+    out.push(o);
+  });
+  return out;
+}
+
+function objectsToRows(key, list){
+  var cols = COLS[key];
+  var rows = [cols.slice()];
+  (list || []).forEach(function (o) {
+    rows.push(cols.map(function (c) { return o[c] === undefined || o[c] === null ? '' : String(o[c]); }));
+  });
+  return rows;
+}
+
+/* ===== 云端同步：本地对象结构 <-> 云端表格列 ===== */
+function buildCloudPayload(){
+  var shopRows = [COLS.shops.slice()];
+  var accRows = [COLS.accounts.slice()];
+  (state.shops || []).forEach(function (s) {
+    var slots = depotSlots(s);
+    shopRows.push([
+      s.platform || '', s.name || '', s.entityName || s.entity || '',
+      s.regPhone || '', s.withdrawPhone || '', s.idNo || '', s.email || '',
+      s.bankCard || '', s.alipay || '', s.workstation || '', s.note || '',
+      s.opStatus || '', s.category || '', s.openDate || '', s.deposit || '',
+      s.rating || '', s.serviceProvider || '', s.taxType || ''
+    ]);
+    (s.accounts || []).forEach(function (a) {
+      accRows.push([
+        s.platform || '', s.name || '', a.name || '', a.phone || '',
+        a.holder || '', a.realName || '', slots, a.note || ''
+      ]);
+    });
+  });
+  var devRows = [COLS.devices.slice()];
+  (state.devices || []).forEach(function (d) {
+    devRows.push([
+      d.name || '', d.brand || '', d.sim1 || '', d.sim1Brand || '',
+      d.sim2 || '', d.sim2Brand || '', d.owner || '', d.status || '在用', d.note || ''
+    ]);
+  });
+  var tkRows = [COLS.tickets.slice()];
+  (state.tickets || []).forEach(function (t) {
+    tkRows.push([
+      t.no || '', t.platform || '', t.shopName || '', t.type || '', t.title || '',
+      t.desc || '', t.priority || '中', t.status || '待处理', t.owner || '',
+      t.reporter || '', t.createdAt || '', t.doneAt || '', t.note || ''
+    ]);
+  });
+  var remRows = [COLS.reminders.slice()];
+  (state.reminders || []).forEach(function (r) {
+    remRows.push([r.title || '', r.platform || '', r.shopName || '', r.category || '',
+      r.dueDate || '', r.advanceDays || '', r.owner || '', r.status || '待处理', r.note || '']);
+  });
+  var recRows = [COLS.records.slice()];
+  (state.records || []).forEach(function (r) {
+    recRows.push([r.date || '', r.platform || '', r.shopName || '', r.sales || '', r.orders || '',
+      r.refund || '', r.refundOrders || '', r.adCost || '', r.shipCost || '', r.otherCost || '', r.note || '']);
+  });
+  return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows };
+}
+function depotSlots(shop){
+  var out = [];
+  var seen = {};
+  function push(p){
+    var k = normPhone(p);
+    if (!k) return;
+    (state.devices || []).forEach(function (d) {
+      if (normPhone(d.sim1) === k) {
+        var key = (d.name || '') + '·卡1';
+        if (!seen[key]) { seen[key] = 1; out.push((d.name || '手机') + '·卡1'); }
+      }
+      if (normPhone(d.sim2) === k) {
+        var key2 = (d.name || '') + '·卡2';
+        if (!seen[key2]) { seen[key2] = 1; out.push((d.name || '手机') + '·卡2'); }
+      }
+    });
+  }
+  push(shop.regPhone);
+  (shop.accounts || []).forEach(function (a) { push(a.phone); });
+  return out.join(' / ');
+}
+
+function applyCloudData(d){
+  var shopObjs = rowsToObjects('shops', d.shops || []);
+  var accObjs = rowsToObjects('accounts', d.accounts || []);
+  var devObjs = rowsToObjects('devices', d.devices || []);
+
+  var shops = shopObjs.map(function (o) {
+    return {
+      id: uid(),
+      platform: o['平台'] || '', name: o['店铺名称'] || '',
+      entity: '', entityName: o['主体'] || '',
+      merchantId: '', idNo: o['证件号'] || '',
+      regPhone: o['注册手机号'] || '', withdrawPhone: o['提现手机号'] || '',
+      email: o['邮箱'] || '', bankCard: o['绑定银行卡'] || '',
+      alipay: o['支付宝'] || '', workstation: o['登录工位'] || '',
+      note: o['备注'] || '', accounts: [],
+      opStatus: o['运营状态'] || '正常经营', category: o['主营类目'] || '',
+      openDate: o['开店时间'] || '', deposit: o['保证金'] || '',
+      rating: o['店铺评分'] || '', serviceProvider: o['服务商'] || '',
+      taxType: o['纳税类型'] || ''
+    };
+  });
+  var byKey = {};
+  shops.forEach(function (s) { byKey[s.platform + '::' + s.name] = s; });
+  accObjs.forEach(function (o) {
+    var key = (o['平台'] || '') + '::' + (o['店铺名称'] || '');
+    var target = byKey[key];
+    if (!target) {
+      target = {
+        id: uid(), platform: o['平台'] || '', name: o['店铺名称'] || '',
+        entity: '', entityName: '', merchantId: '', idNo: '', regPhone: '',
+        withdrawPhone: '', email: '', bankCard: '', alipay: '', workstation: '',
+        note: '', accounts: []
+      };
+      shops.push(target);
+      byKey[key] = target;
+    }
+    target.accounts.push({
+      id: uid(), name: o['子账号'] || '', phone: o['手机号'] || '',
+      holder: o['号主'] || '', realName: o['实名'] || '',
+      email: '', note: o['备注'] || ''
+    });
+  });
+
+  var devices = devObjs.map(function (o) {
+    return {
+      id: uid(), name: o['手机名称'] || '', brand: o['机型'] || '',
+      sim1: o['卡1号码'] || '', sim1Brand: o['卡1品牌'] || '',
+      sim2: o['卡2号码'] || '', sim2Brand: o['卡2品牌'] || '',
+      owner: o['归属人'] || '', status: o['状态'] || '在用', note: o['备注'] || ''
+    };
+  });
+
+  var tickets = (rowsToObjects('tickets', d.tickets || [])).map(function (o) {
+    return {
+      id: uid(),
+      no: o['工单号'] || '',
+      platform: o['平台'] || '',
+      shopName: o['店铺名称'] || '',
+      type: o['工单类型'] || '',
+      title: o['标题'] || '',
+      desc: o['详细说明'] || '',
+      priority: o['优先级'] || '中',
+      status: o['状态'] || '待处理',
+      owner: o['负责人'] || '',
+      reporter: o['提出人'] || '',
+      createdAt: o['创建时间'] || '',
+      doneAt: o['完成时间'] || '',
+      note: o['备注'] || ''
+    };
+  });
+
+  state.shops = shops;
+  state.devices = devices;
+  var reminders = (rowsToObjects('reminders', d.reminders || [])).map(function (o) {
+    return {
+      id: uid(), title: o['提醒事项'] || '', platform: o['平台'] || '', shopName: o['店铺名称'] || '',
+      category: o['类别'] || '', dueDate: o['到期日期'] || '', advanceDays: o['提前天数'] || '',
+      owner: o['负责人'] || '', status: o['状态'] || '待处理', note: o['备注'] || ''
+    };
+  });
+  var records = (rowsToObjects('records', d.records || [])).map(function (o) {
+    return {
+      id: uid(), date: o['日期'] || '', platform: o['平台'] || '', shopName: o['店铺名称'] || '',
+      sales: o['销售额'] || '', orders: o['订单数'] || '', refund: o['退款额'] || '',
+      refundOrders: o['退款单数'] || '', adCost: o['推广费'] || '', shipCost: o['快递费'] || '',
+      otherCost: o['其他成本'] || '', note: o['备注'] || ''
+    };
+  });
+  state.tickets = tickets;
+  state.reminders = reminders;
+  state.records = records;
+  state.accounts = [];
+  state.phoneMeta = state.phoneMeta || {};
+}
+
+/* 云端服务地址：双击 html 打开时也能连上本地同步服务 */
+var API_BASE = (function () {
+  try {
+    if (location.protocol === 'file:') return 'http://127.0.0.1:8765';
+    if (location.port === '8765') return '';
+    return location.protocol + '//' + location.hostname + ':8765';
+  } catch (e) { return ''; }
+})();
+
+function pullCloud(silent){
+  if (!silent) setSyncState('busy', '正在从云端读取…');
+  return fetch(API_BASE + '/api/load', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error(res.error || '读取失败');
+      applyCloudData(res.data || {});
+      cloudOn = true;
+      lastSync = (res.data && res.data.loadedAt) || '';
+      knownRev = (res.data && res.data.rev !== undefined) ? res.data.rev : null;
+      setSyncState('on', '云端已连接 · ' + lastSync);
+      return true;
+    })
+    .catch(function (e) {
+      cloudOn = false;
+      if (!silent) setSyncState('err', '云端暂时连不上（检查网络后刷新）', e.message || '');
+      return false;
+    });
+}
+
+function pushCloud(){
+  var payload = buildCloudPayload();
+  savingNow = true;
+  setSyncState('busy', '正在保存到云端…');
+  return fetch(API_BASE + '/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).then(function (r) { return r.json(); })
+    .then(function (res) {
+      savingNow = false;
+      if (!res.ok) throw new Error(res.error || '保存失败');
+      cloudOn = true;
+      lastSync = (res.data && res.data.loadedAt) || '';
+      if (res.data && res.data.rev !== undefined) knownRev = res.data.rev;
+      setSyncState('on', '已同步到云端 · ' + lastSync);
+      return true;
+    })
+    .catch(function (e) {
+      savingNow = false;
+      cloudOn = false;
+      setSyncState('err', '保存失败：' + (e.message || '服务未启动'));
+      return false;
+    });
+}
+
+/* 与云端表格同步用的列顺序 */
+var COLS = {
+  shops: ['平台','店铺名称','主体','注册手机号','提现手机号','证件号','邮箱','绑定银行卡','支付宝','登录工位','备注','运营状态','主营类目','开店时间','保证金','店铺评分','服务商','纳税类型'],
+  accounts: ['平台','店铺名称','子账号','手机号','号主','实名','手机卡槽','备注'],
+  devices: ['手机名称','机型','卡1号码','卡1品牌','卡2号码','卡2品牌','归属人','状态','备注'],
+  tickets: ['工单号','平台','店铺名称','工单类型','标题','详细说明','优先级','状态','负责人','提出人','创建时间','完成时间','备注'],
+  reminders: ['提醒事项','平台','店铺名称','类别','到期日期','提前天数','负责人','状态','备注'],
+  records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注']
+};
+
+function loadState(){
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return seedState();
+    var obj = JSON.parse(raw);
+    if (!obj || !Array.isArray(obj.shops)) return seedState();
+    if (!Array.isArray(obj.devices)) obj.devices = [];
+    if (!obj.phoneMeta || typeof obj.phoneMeta !== 'object') obj.phoneMeta = {};
+    return obj;
+  } catch (e) {
+    return seedState();
+  }
+}
+function saveState(){
+  state.updatedAt = todayText();
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  } catch (e) {}
+  if (!booted) return;
+  if (savingNow) { pendingSave = true; return; }
+  pushCloud().then(function () {
+    if (pendingSave) { pendingSave = false; saveState(); }
+  });
+}
+function saveSoon(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 260);
+}
+function setHint(t){
+  var el = document.getElementById('saveHint');
+  if (el) el.textContent = t;
+}
+
+/* 其他设备的改动自动出现：每 4 秒查一次云端版本号 */
+function autoSync(){
+  if (!booted) return;
+  if (document.querySelector('.overlay')) return;
+  if (savingNow || saveTimer) return;
+  fetch(API_BASE + '/api/rev', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.ok) return;
+      if (knownRev === null) { knownRev = j.rev; return; }
+      if (j.rev === knownRev) return;
+      knownRev = j.rev;
+      var y = window.scrollY;
+      pullCloud(true).then(function (ok) {
+        if (ok) { render(); window.scrollTo(0, y); }
+      });
+    })
+    .catch(function () {});
+}
+setInterval(autoSync, 4000);
+
+/* SECTION: toast */
+function toast(msg, type){
+  var box = document.getElementById('toastRoot');
+  var t = h('div', { class: 'toast' + (type ? ' ' + type : ''), text: msg });
+  box.appendChild(t);
+  requestAnimationFrame(function(){ t.classList.add('show'); });
+  setTimeout(function(){
+    t.classList.remove('show');
+    setTimeout(function(){ if (t.parentNode) t.parentNode.removeChild(t); }, 260);
+  }, 2200);
+}
+
+/* SECTION: utils on data */
+function allAccountRows(){
+  var rows = [];
+  state.shops.forEach(function (s) {
+    (s.accounts || []).forEach(function (a) {
+      rows.push({ shop: s, acc: a });
+    });
+  });
+  return rows;
+}
+function platforms(){
+  var set = {};
+  state.shops.forEach(function (s) { if (s.platform) set[s.platform] = 1; });
+  return Object.keys(set).sort();
+}
+function entities(){
+  var seen = {};
+  var out = [];
+  state.shops.forEach(function (s) {
+    var nm = s.entityName || s.entity || '';
+    if (!nm) return;
+    if (nm === '') return;
+    var key = s.entity || nm;
+    if (seen[key]) return;
+    seen[key] = 1;
+    out.push({ key: key, name: nm, idNo: s.idNo || '' });
+  });
+  return out;
+}
+function getShop(id){
+  for (var i = 0; i < state.shops.length; i++) if (state.shops[i].id === id) return state.shops[i];
+  return null;
+}
+function allPhones(){
+  var map = {};
+  state.shops.forEach(function (s) {
+    var p = normPhone(s.regPhone);
+    if (p) {
+      if (!map[p]) map[p] = { phone: p, shops: [], accounts: [], raw: s.regPhone };
+      map[p].shops.push(s);
+    }
+    (s.accounts || []).forEach(function (a) {
+      var q = normPhone(a.phone);
+      if (!q) return;
+      if (!map[q]) map[q] = { phone: q, shops: [], accounts: [], raw: a.phone };
+      map[q].accounts.push({ shop: s, acc: a });
+    });
+  });
+  return map;
+}
+function deviceSlotsOf(phone){
+  var p = normPhone(phone);
+  if (!p) return [];
+  var out = [];
+  state.devices.forEach(function (d) {
+    if (normPhone(d.sim1) === p) out.push({ dev: d, slot: '卡1' });
+    if (normPhone(d.sim2) === p) out.push({ dev: d, slot: '卡2' });
+  });
+  return out;
+}
+function shopDevices(shop){
+  var out = [];
+  var seen = {};
+  function push(p){
+    deviceSlotsOf(p).forEach(function (x) {
+      var k = x.dev.id + x.slot;
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(x);
+    });
+  }
+  push(shop.regPhone);
+  (shop.accounts || []).forEach(function (a) { push(a.phone); });
+  return out;
+}
+function phoneOwner(p){
+  var meta = state.phoneMeta[normPhone(p)];
+  if (meta && meta.owner) return meta.owner;
+  var idx = allPhones()[normPhone(p)];
+  if (!idx) return '';
+  var owners = [];
+  idx.accounts.forEach(function (x) { if (x.acc.holder && owners.indexOf(x.acc.holder) < 0) owners.push(x.acc.holder); });
+  return owners.join('、');
+}
+function platformClass(p){
+  if (p === '拼多多') return 'pdd';
+  if (p === '淘宝' || p === '淘工厂' || p === '1688') return 'tb';
+  if (p === '京东' || p === '京喜' || p === '惊喜自营') return 'jd';
+  if (p === '抖店') return 'dy';
+  if (p === '阿里巴巴') return 'al';
+  return 'gray';
+}
+
+/* SECTION: nav */
+var VIEWS = [
+  { id: 'overview', label: '总览' },
+  { id: 'shops', label: '店群' },
+  { id: 'accounts', label: '子账号' },
+  { id: 'tickets', label: '工单' },
+  { id: 'reminders', label: '到期提醒' },
+  { id: 'records', label: '经营台账' },
+  { id: 'devices', label: '手机与卡' },
+  { id: 'phones', label: '号码台账' },
+  { id: 'backup', label: '备份与导出' }
+];
+function renderTabs(){
+  var box = document.getElementById('tabs');
+  box.textContent = '';
+  VIEWS.forEach(function (v) {
+    box.appendChild(h('button', {
+      class: 'tab' + (view === v.id ? ' active' : ''),
+      onclick: function () { switchView(v.id); }
+    }, v.label));
+  });
+}
+function switchView(v){
+  view = v;
+  try {
+    if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  } catch (e) {}
+  renderTabs();
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+/* 支持直接打开 #shops 这类带页签的链接，也可用浏览器前进后退 */
+window.addEventListener('hashchange', function () {
+  var v = (location.hash || '').replace('#', '');
+  if (!v || v === view) return;
+  for (var i = 0; i < VIEWS.length; i++) {
+    if (VIEWS[i].id === v) { view = v; renderTabs(); render(); return; }
+  }
+});
+
+/* SECTION: render root */
+function render(){
+  var main = document.getElementById('main');
+  main.textContent = '';
+  if (view === 'overview') renderOverview(main);
+  else if (view === 'shops') renderShops(main);
+  else if (view === 'accounts') renderAccounts(main);
+  else if (view === 'tickets') renderTickets(main);
+  else if (view === 'reminders') renderReminders(main);
+  else if (view === 'records') renderRecords(main);
+  else if (view === 'devices') renderDevices(main);
+  else if (view === 'phones') renderPhones(main);
+  else if (view === 'backup') renderBackup(main);
+}
+
+/* SECTION: view overview */
+function renderOverview(main){
+  var accRows = allAccountRows();
+  var ph = allPhones();
+  var phoneKeys = Object.keys(ph);
+
+  var noAccShops = state.shops.filter(function (s) { return !(s.accounts || []).length; });
+  var noRegShops = state.shops.filter(function (s) { return !normPhone(s.regPhone); });
+  var unassignedPhones = phoneKeys.filter(function (p) { return !deviceSlotsOf(p).length; });
+  var heavyPhones = phoneKeys.filter(function (p) { return phoneTotalShops(p) >= 5; });
+
+  var openTickets = (state.tickets || []).filter(function (t) {
+    return t.status === '待处理' || t.status === '进行中';
+  });
+  var overdueTickets = openTickets.filter(function (t) { return ticketAgeDays(t) >= 3; });
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '总览' }),
+    h('p', { text: '数据实时同步自云端 · 最后同步 ' + (lastSync || '—') })
+  ]));
+
+  /* 关键数字 */
+  var grid = h('div', { class: 'stat-grid' });
+  [
+    ['店铺总数', state.shops.length, '家', 'shops'],
+    ['子账号', accRows.length, '个', 'accounts'],
+    ['经营主体', entities().length, '个', 'shops'],
+    ['号码总数', phoneKeys.length, '个', 'phones'],
+    ['手机设备', state.devices.length, '台', 'devices']
+  ].forEach(function (x) {
+    var card = h('div', { class: 'stat', style: { cursor: 'pointer' }, onclick: function () { switchView(x[3]); } }, [
+      h('div', { class: 'k', text: x[0] }),
+      h('div', { class: 'v' }, [String(x[1]), h('small', { text: x[2] })])
+    ]);
+    grid.appendChild(card);
+  });
+  main.appendChild(grid);
+
+  /* 待办清单 */
+  var todoPanel = h('div', { class: 'panel', style: { marginTop: '10px' } });
+  var todoCount = 0;
+  noAccShops.length && todoCount++;
+  noRegShops.length && todoCount++;
+  unassignedPhones.length && todoCount++;
+  heavyPhones.length && todoCount++;
+  todoPanel.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' } }, [
+    h('h3', { style: { margin: '0' }, text: '待处理事项' }),
+    todoCount ? h('span', { class: 'health bad', text: todoCount + ' 项' }) : h('span', { class: 'health ok', text: '全部完成' })
+  ]));
+
+  function todoRow(level, title, desc, target){
+    return h('div', {
+      style: {
+        display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '7px 8px',
+        border: '1px solid var(--line)', borderRadius: '9px', marginBottom: '6px',
+        cursor: 'pointer', background: level === 'bad' ? '#fffafa' : '#fffdf7'
+      },
+      onclick: function () { switchView(target); }
+    }, [
+      h('span', { class: level === 'bad' ? 'health bad' : 'health warn', style: { flex: '0 0 auto' }, text: level === 'bad' ? '优先' : '建议' }),
+      h('div', { style: { minWidth: '0', flex: '1 1 auto' } }, [
+        h('div', { style: { fontSize: '13px', fontWeight: '600' }, text: title }),
+        h('div', { style: { fontSize: '11.5px', color: 'var(--muted)', wordBreak: 'break-all' }, text: desc })
+      ]),
+      h('span', { style: { fontSize: '12px', color: 'var(--accent)', flex: '0 0 auto' }, text: '去处理 ›' })
+    ]);
+  }
+
+  if (noAccShops.length) {
+    todoPanel.appendChild(todoRow('bad', noAccShops.length + ' 家店还没登记子账号',
+      noAccShops.slice(0, 6).map(function (s) { return s.name; }).join('、') + (noAccShops.length > 6 ? ' 等' : ''), 'shops'));
+  }
+  if (unassignedPhones.length) {
+    todoPanel.appendChild(todoRow('bad', unassignedPhones.length + ' 个号码还没装进手机卡槽',
+      '用「手机与卡 → 填卡工具」可以一次性分配', 'devices'));
+  }
+  if (noRegShops.length) {
+    todoPanel.appendChild(todoRow('warn', noRegShops.length + ' 家店缺注册手机号',
+      noRegShops.slice(0, 6).map(function (s) { return s.name; }).join('、') + (noRegShops.length > 6 ? ' 等' : ''), 'shops'));
+  }
+  if (heavyPhones.length) {
+    todoPanel.appendChild(todoRow('warn', heavyPhones.length + ' 个号码挂了 5 家以上店铺',
+      '一个号挂太多店容易被平台判定关联，建议分散', 'phones'));
+  }
+
+  /* ===== 未完成工单 ===== */
+  var tkHead = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0 7px' } }, [
+    h('span', { style: { fontSize: '13px', fontWeight: '700' }, text: '未完成工单' }),
+    h('span', { class: openTickets.length ? 'health warn' : 'health ok', text: openTickets.length + ' 个' }),
+    overdueTickets.length ? h('span', { class: 'health bad', text: '超期 ' + overdueTickets.length }) : null,
+    h('button', {
+      class: 'btn sm', style: { marginLeft: 'auto' },
+      onclick: function () { switchView('tickets'); }
+    }, '去工单页 ›')
+  ]);
+  todoPanel.appendChild(tkHead);
+
+  if (!openTickets.length) {
+    todoPanel.appendChild(h('div', { style: { fontSize: '12.5px', color: 'var(--muted)', padding: '6px 2px' }, text: '当前没有未完成的工单' }));
+  } else {
+    var PRI_O = { '紧急': 0, '高': 1, '中': 2, '低': 3 };
+    openTickets.slice().sort(function (a, b) {
+      var pa = PRI_O[a.priority] === undefined ? 9 : PRI_O[a.priority];
+      var pb = PRI_O[b.priority] === undefined ? 9 : PRI_O[b.priority];
+      if (pa !== pb) return pa - pb;
+      return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+    }).slice(0, 8).forEach(function (t) {
+      var age = ticketAgeDays(t);
+      var row = h('div', {
+        style: {
+          display: 'flex', gap: '7px', alignItems: 'flex-start', padding: '6px 8px',
+          border: '1px solid var(--line)', borderRadius: '9px', marginBottom: '5px',
+          cursor: 'pointer', background: t.priority === '紧急' ? '#fffafa' : '#fff'
+        },
+        onclick: function () { openTicketEditor(t); }
+      }, [
+        h('span', { class: 'badge pri-' + (t.priority || '中'), style: { flex: '0 0 auto' }, text: t.priority || '中' }),
+        h('div', { style: { minWidth: '0', flex: '1 1 auto' } }, [
+          h('div', { style: { fontSize: '12.5px', fontWeight: '600', wordBreak: 'break-all' }, text: t.title || '(无标题)' }),
+          h('div', { style: { fontSize: '11px', color: 'var(--muted)', marginTop: '1px' }, text: [
+            (t.platform || '') + (t.shopName ? ' · ' + t.shopName : ''),
+            t.type || '',
+            t.owner ? '负责:' + t.owner : '',
+            t.status
+          ].filter(Boolean).join('  ·  ') })
+        ]),
+        age >= 3 ? h('span', { class: 'health warn', style: { flex: '0 0 auto' }, text: age + '天' }) : null,
+        h('span', { style: { fontSize: '11.5px', color: 'var(--accent)', flex: '0 0 auto' }, text: '处理 ›' })
+      ]);
+      todoPanel.appendChild(row);
+    });
+    if (openTickets.length > 8) {
+      todoPanel.appendChild(h('div', { style: { fontSize: '11.5px', color: 'var(--muted)', paddingLeft: '2px' }, text: '…还有 ' + (openTickets.length - 8) + ' 个，去工单页查看全部' }));
+    }
+  }
+  if (!todoCount) {
+    todoPanel.appendChild(h('div', { class: 'empty', style: { padding: '18px' } }, [h('strong', { text: '数据很齐全' }), '注册号、子账号、卡槽分配都没有遗漏']));
+  }
+  main.appendChild(todoPanel);
+
+  /* 分布对比 */
+  var two = h('div', { class: 'two-col' });
+
+  function barPanel(title, counter, cls){
+    var max = 1;
+    Object.keys(counter).forEach(function (k) { if (counter[k] > max) max = counter[k]; });
+    var box = h('div', { class: 'bars' });
+    Object.keys(counter).sort(function (a, b) { return counter[b] - counter[a]; }).slice(0, 10).forEach(function (k) {
+      var accCnt = 0;
+      state.shops.forEach(function (s) {
+        var key = cls === 'alt' ? (s.entityName || '未填主体') : (s.platform || '未填');
+        if (key === k) accCnt += (s.accounts || []).length;
+      });
+      box.appendChild(h('div', { class: 'bar-line' }, [
+        h('div', { class: 'bar-name', text: k, title: k, style: { color: '#465a7a', fontSize: '11.5px' } }),
+        h('div', { class: 'bar-track' }, h('div', { class: 'bar-fill' + (cls ? ' ' + cls : ''), style: { width: Math.round(counter[k] / max * 100) + '%' } })),
+        h('div', { text: counter[k] + '/' + accCnt, title: '店铺数/子账号数', style: { textAlign: 'right', color: '#6b7891', fontSize: '11px' } })
+      ]));
+    });
+    return h('div', { class: 'panel' }, [h('h3', { text: title + '（店/号）' }), box]);
+  }
+
+  var pcount = {};
+  state.shops.forEach(function (s) { pcount[s.platform || '未填'] = (pcount[s.platform || '未填'] || 0) + 1; });
+  two.appendChild(barPanel('平台分布', pcount, ''));
+
+  var ecount = {};
+  state.shops.forEach(function (s) { var k = s.entityName || '未填主体'; ecount[k] = (ecount[k] || 0) + 1; });
+  two.appendChild(barPanel('主体分布', ecount, 'alt'));
+  main.appendChild(two);
+}
+
+/* SECTION: view shops */
+/* 店铺健康度：缺注册号 / 无子账号 / 号码没装卡 */
+function shopHealth(s){
+  var issues = [];
+  if (!normPhone(s.regPhone)) issues.push('缺注册号');
+  var accs = s.accounts || [];
+  if (!accs.length) issues.push('无子账号');
+  var zeroShop = !!(s.accountsZero);
+  if (zeroShop) issues.push('平台子账号为0');
+  var unassigned = 0;
+  var nums = [];
+  if (normPhone(s.regPhone)) nums.push(s.regPhone);
+  if (normPhone(s.withdrawPhone)) nums.push(s.withdrawPhone);
+  accs.forEach(function (a) { if (normPhone(a.phone)) nums.push(a.phone); });
+  nums.forEach(function (n) { if (!deviceSlotsOf(n).length) unassigned++; });
+  if (nums.length && unassigned === nums.length) issues.push('号码未装卡');
+  return issues;
+}
+
+function renderShops(main){
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '店群' }),
+    h('p', { text: '按主体或平台分组看整片店群，一眼看出哪家缺资料、哪家没子账号' })
+  ]));
+
+  var ph = allPhones();
+  var total = state.shops.length;
+  var totalAcc = 0;
+  var unassignedNums = 0;
+  var noAcc = 0;
+  var noReg = 0;
+  state.shops.forEach(function (s) {
+    totalAcc += (s.accounts || []).length;
+    var iss = shopHealth(s);
+    if (iss.indexOf('无子账号') >= 0) noAcc++;
+    if (iss.indexOf('缺注册号') >= 0) noReg++;
+  });
+  Object.keys(ph).forEach(function (p) { if (!deviceSlotsOf(p).length) unassignedNums++; });
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['店铺总数', total, '家'],
+    ['经营主体', entities().length, '个'],
+    ['子账号', totalAcc, '个'],
+    ['无子账号', noAcc, '家'],
+    ['缺注册号', noReg, '家'],
+    ['未装卡号码', unassignedNums, '个']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var qInput = h('input', {
+    type: 'search', class: 'grow', placeholder: '搜店铺 / 手机号 / 子账号 / 主体 / 银行卡…',
+    value: filters.shopQ
+  });
+  qInput.addEventListener('input', function () { filters.shopQ = this.value; paint(); });
+  tb.appendChild(qInput);
+
+  var pSel = h('select', { style: { flex: '0 1 118px' } });
+  pSel.appendChild(h('option', { value: '', text: '全部平台' }));
+  platforms().forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (filters.shopPlatform === p) o.selected = true;
+    pSel.appendChild(o);
+  });
+  pSel.addEventListener('change', function () { filters.shopPlatform = this.value; paint(); });
+  tb.appendChild(pSel);
+
+  var eSel = h('select', { style: { flex: '0 1 180px' } });
+  eSel.appendChild(h('option', { value: '', text: '全部主体' }));
+  entities().forEach(function (e) {
+    var o = h('option', { value: e.key, text: e.name });
+    if (filters.shopEntity === e.key) o.selected = true;
+    eSel.appendChild(o);
+  });
+  eSel.addEventListener('change', function () { filters.shopEntity = this.value; paint(); });
+  tb.appendChild(eSel);
+
+  var hSel = h('select', { style: { flex: '0 1 130px' } });
+  [['', '全部店铺'], ['bad', '只看有问题'], ['noacc', '只看无子账号'], ['noreg', '只看缺注册号'], ['nocard', '只看未装卡']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (shopHealthFilter === x[0]) o.selected = true;
+    hSel.appendChild(o);
+  });
+  hSel.addEventListener('change', function () { shopHealthFilter = this.value; paint(); });
+  tb.appendChild(hSel);
+
+  var seg = h('div', { class: 'seg' });
+  [['entity', '按主体'], ['platform', '按平台'], ['list', '平铺']].forEach(function (m) {
+    seg.appendChild(h('button', { class: shopGroupMode === m[0] ? 'on' : '', onclick: function () {
+      shopGroupMode = m[0]; render();
+    } }, m[1]));
+  });
+  tb.appendChild(seg);
+  tb.appendChild(h('button', { class: 'btn primary', onclick: function () { openShopEditor(null); } }, '+ 新增店铺'));
+  main.appendChild(tb);
+
+  var cnt = h('div', { class: 'count-hint', style: { marginBottom: '9px' } });
+  main.appendChild(cnt);
+  var host = h('div');
+  main.appendChild(host);
+
+  function match(s){
+    if (filters.shopPlatform && s.platform !== filters.shopPlatform) return false;
+    if (filters.shopEntity && s.entity !== filters.shopEntity) return false;
+    var iss = shopHealth(s);
+    if (shopHealthFilter === 'bad' && !iss.length) return false;
+    if (shopHealthFilter === 'noacc' && iss.indexOf('无子账号') < 0) return false;
+    if (shopHealthFilter === 'noreg' && iss.indexOf('缺注册号') < 0) return false;
+    if (shopHealthFilter === 'nocard' && !iss.some(function (x) { return x.indexOf('装卡') >= 0; })) return false;
+    var q = (filters.shopQ || '').trim().toLowerCase();
+    if (!q) return true;
+    var hay = [s.name, s.platform, s.entityName, s.merchantId, s.idNo, s.regPhone,
+      s.email, s.bankCard, s.withdrawPhone, s.alipay, s.note].join(' ');
+    (s.accounts || []).forEach(function (a) {
+      hay += ' ' + [a.name, a.phone, a.holder, a.realName, a.email].join(' ');
+    });
+    return hay.toLowerCase().indexOf(q) >= 0;
+  }
+
+  function miniShop(s, showPlatform){
+    var iss = shopHealth(s);
+    var box = h('div', { class: 'mini-shop' });
+    var hd = h('div', { class: 'ms-hd' });
+    var cb = h('input', { type: 'checkbox', class: 'selbox' });
+    cb.checked = !!shopSel[s.id];
+    cb.addEventListener('change', function () { shopSel[s.id] = this.checked; updateBatch(); });
+    hd.appendChild(cb);
+    if (showPlatform) hd.appendChild(h('span', { class: 'chip ' + platformClass(s.platform), text: s.platform || '—' }));
+    hd.appendChild(h('span', { class: 'ms-nm', text: s.name || '(未命名)' }));
+    box.appendChild(hd);
+
+    if (s.regPhone) box.appendChild(h('div', { class: 'ms-row mono', text: '注册 ' + s.regPhone }));
+    if (s.withdrawPhone) box.appendChild(h('div', { class: 'ms-row mono', text: '提现 ' + s.withdrawPhone }));
+    box.appendChild(h('div', { class: 'ms-row', text: '子账号 ' + ((s.accounts || []).length) + ' 个' }));
+
+    /* 运营信息 */
+    var opRow = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' } });
+    var opTxt = s.opStatus || '正常经营';
+    var opCls = opTxt === '正常经营' ? 'health ok' : (opTxt === '筹备中' ? 'health warn' : 'health bad');
+    if (s.opStatus && s.opStatus !== '正常经营') opRow.appendChild(h('span', { class: opCls, text: opTxt }));
+    if (s.category) opRow.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10px', padding: '0 5px' }, text: s.category }));
+    if (s.rating) opRow.appendChild(h('span', { class: 'chip tb', style: { fontSize: '10px', padding: '0 5px' }, text: '评分' + s.rating }));
+    if (opRow.childNodes.length) box.appendChild(opRow);
+
+    var openTk = (state.tickets || []).filter(function (t) {
+      return t.platform === s.platform && t.shopName === s.name && (t.status === '待处理' || t.status === '进行中');
+    }).length;
+    if (openTk) box.appendChild(h('div', { class: 'ms-row', style: { color: '#d94133', fontWeight: '600' }, text: '未完成工单 ' + openTk + ' 个' }));
+
+    var hbox = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '4px' } });
+    if (!iss.length) hbox.appendChild(h('span', { class: 'health ok', text: '资料齐' }));
+    else iss.forEach(function (x) { hbox.appendChild(h('span', { class: 'health ' + (x === '无子账号' ? 'bad' : 'warn'), text: x })); });
+    box.appendChild(hbox);
+
+    var dv = shopDevices(s);
+    if (dv.length) {
+      var dt = [];
+      dv.forEach(function (x) { dt.push((x.dev.name || '手机') + '·' + x.slot); });
+      box.appendChild(h('div', { class: 'ms-row', text: '装卡 ' + dt.join(' / ') }));
+    }
+
+    box.appendChild(h('div', { class: 'ms-act' }, [
+      h('button', { class: 'btn sm', onclick: function () { openShopEditor(s.id); } }, '编辑'),
+      h('button', { class: 'btn sm', onclick: function () { openAccountEditor(s.id, null); } }, '+子账号'),
+      (function () {
+        var open = (state.tickets || []).filter(function (t) {
+          return t.platform === s.platform && t.shopName === s.name && (t.status === '待处理' || t.status === '进行中');
+        }).length;
+        var allCnt = (state.tickets || []).filter(function (t) {
+          return t.platform === s.platform && t.shopName === s.name;
+        }).length;
+        return h('button', {
+          class: 'btn sm',
+          style: open ? { color: '#d94133', borderColor: '#f0c3be', fontWeight: '600' } : {},
+          onclick: function () {
+            openTicketEditor({
+              id: uid(), no: nextTicketNo(), platform: s.platform, shopName: s.name,
+              type: '商品上架', title: '', desc: '', priority: '中', status: '待处理',
+              owner: '', reporter: '', createdAt: '', doneAt: '', note: ''
+            });
+          }
+        }, '工单' + (open ? '(' + open + ')' : (allCnt ? '(' + allCnt + ')' : '')));
+      })()
+    ]));
+    return box;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var list = state.shops.filter(match);
+    cnt.textContent = '共 ' + list.length + ' 家（总计 ' + state.shops.length + ' 家）';
+
+    var bar = h('div', { class: 'batch-bar' });
+    var selCount = Object.keys(shopSel).filter(function (k) { return shopSel[k]; }).length;
+    bar.appendChild(h('span', { text: '已选 ' + selCount + ' 家' }));
+    bar.appendChild(h('button', { class: 'btn sm', onclick: function () {
+      list.forEach(function (s) { shopSel[s.id] = true; });
+      paint();
+    } }, '全选当前'));
+    bar.appendChild(h('button', { class: 'btn sm', onclick: function () {
+      shopSel = {}; paint();
+    } }, '清空选择'));
+    bar.appendChild(h('button', { class: 'btn sm', onclick: function () {
+      var chosen = state.shops.filter(function (s) { return shopSel[s.id]; });
+      if (!chosen.length) { toast('先勾选店铺', 'err'); return; }
+      var rows = [['平台', '店铺名称', '主体', '注册手机号', '提现手机号', '子账号数', '健康状态', '装卡情况']];
+      chosen.forEach(function (s) {
+        var dv = shopDevices(s).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
+        var iss = shopHealth(s).join('、') || '资料齐';
+        rows.push([s.platform, s.name, s.entityName || '', s.regPhone || '', s.withdrawPhone || '', (s.accounts || []).length, iss, dv]);
+      });
+      var csv = '\ufeff' + rows.map(function (r) { return r.map(function (c) { return /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '所选店铺-' + stamp() + '.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      toast('已导出 ' + chosen.length + ' 家', 'ok');
+    } }, '导出所选'));
+    bar.appendChild(h('button', { class: 'btn sm ghost-danger', onclick: function () {
+      var chosen = state.shops.filter(function (s) { return shopSel[s.id]; });
+      if (!chosen.length) { toast('先勾选店铺', 'err'); return; }
+      if (!confirm('确定删除所选的 ' + chosen.length + ' 家店铺？它们名下的子账号也会一起删除，且无法恢复。')) return;
+      var ids = {};
+      chosen.forEach(function (s) { ids[s.id] = 1; });
+      state.shops = state.shops.filter(function (s) { return !ids[s.id]; });
+      shopSel = {};
+      saveState(); paint(); toast('已删除 ' + chosen.length + ' 家', 'ok');
+    } }, '删除所选'));
+    host.appendChild(bar);
+
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有匹配的店铺' }), '换个关键词或清空筛选']));
+      return;
+    }
+
+    if (shopGroupMode === 'list') {
+      var grid = h('div', { class: 'shop-grid' });
+      list.forEach(function (s) { grid.appendChild(shopCard(s)); });
+      host.appendChild(grid);
+      return;
+    }
+
+    var groups = {};
+    list.forEach(function (s) {
+      var key = shopGroupMode === 'platform'
+        ? (s.platform || '未填平台')
+        : (s.entityName || s.entity || '未填主体');
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(s);
+    });
+    var keys = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; });
+    keys.forEach(function (k) {
+      var arr = groups[k];
+      var accSum = 0;
+      var badCount = 0;
+      arr.forEach(function (s) {
+        accSum += (s.accounts || []).length;
+        if (shopHealth(s).length) badCount++;
+      });
+      var grp = h('div', { class: 'grp' });
+      var open = groupOpen[k] !== false;
+      var hd = h('div', { class: 'grp-hd', onclick: function () {
+        groupOpen[k] = !(groupOpen[k] !== false);
+        render();
+      } }, [
+        h('div', { class: 'grp-title', text: k }),
+        h('div', { class: 'grp-meta' }, [
+          h('span', { class: 'chip', text: arr.length + ' 家店' }),
+          h('span', { class: 'chip gray', text: accSum + ' 个子账号' }),
+          badCount ? h('span', { class: 'health warn', text: badCount + ' 家待完善' }) : h('span', { class: 'health ok', text: '全部齐全' }),
+          h('span', { style: { color: '#8c97a8', fontSize: '12px' }, text: open ? '收起 ▴' : '展开 ▾' })
+        ])
+      ]);
+      grp.appendChild(hd);
+      if (open) {
+        var body = h('div', { class: 'grp-body' });
+        arr.forEach(function (s) { body.appendChild(miniShop(s, shopGroupMode === 'entity')); });
+        grp.appendChild(body);
+      }
+      host.appendChild(grp);
+    });
+  }
+
+  function updateBatch(){
+    var selCount = Object.keys(shopSel).filter(function (k) { return shopSel[k]; }).length;
+    var first = host.querySelector('.batch-bar span');
+    if (first) first.textContent = '已选 ' + selCount + ' 家';
+  }
+
+  paint();
+}
+
+var shopGroupMode = 'entity';
+var shopHealthFilter = '';
+var shopSel = {};
+var groupOpen = {};
+
+function shopCard(s){
+  var accs = s.accounts || [];
+  var card = h('div', { class: 'shop-card' });
+
+  card.appendChild(h('div', { class: 'row1' }, [
+    h('span', { class: 'chip ' + platformClass(s.platform), text: s.platform || '未填平台' }),
+    h('h3', { class: 'name', text: s.name || '(未命名店铺)' })
+  ]));
+  card.appendChild(h('div', { class: 'entity', text: s.entityName || s.entity || '未填主体' }));
+
+  var kv = h('div', { class: 'kv' });
+  function line(k, v, mono){
+    if (!v) return;
+    kv.appendChild(h('div', { class: 'k', text: k }));
+    kv.appendChild(h('div', { class: 'v' + (mono ? ' mono' : ''), text: v }));
+  }
+  line('注册手机', s.regPhone, true);
+  line('提现手机', s.withdrawPhone, true);
+  line('证件号', s.idNo, true);
+  line('商家ID', s.merchantId, true);
+  line('注册邮箱', s.email);
+  line('银行卡', s.bankCard);
+  line('支付宝', s.alipay);
+  line('登录工位', s.workstation);
+  if (s.note) line('备注', s.note);
+  if (kv.childNodes.length) card.appendChild(kv);
+
+  var dv = shopDevices(s);
+  if (dv.length) {
+    var dbox = h('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap' } });
+    dv.forEach(function (x) {
+      dbox.appendChild(h('span', { class: 'slot-tag', text: x.dev.name + ' · ' + x.slot }));
+    });
+    card.appendChild(dbox);
+  }
+
+  card.appendChild(h('button', {
+    class: 'acc-toggle',
+    onclick: function () {
+      expanded[s.id] = !expanded[s.id];
+      var box = card.querySelector('.acc-box');
+      box.textContent = '';
+      if (expanded[s.id]) fillAccList(box, s);
+      this.querySelector('span:last-child').textContent = expanded[s.id] ? '收起' : '展开';
+    }
+  }, [
+    h('span', { text: '子账号 ' + accs.length + ' 个' }),
+    h('span', { text: expanded[s.id] ? '收起' : '展开' })
+  ]));
+
+  var box = h('div', { class: 'acc-box' });
+  if (expanded[s.id]) fillAccList(box, s);
+  card.appendChild(box);
+
+  card.appendChild(h('div', { class: 'card-actions' }, [
+    h('button', { class: 'btn sm', onclick: function () { openShopEditor(s.id); } }, '编辑'),
+    h('button', { class: 'btn sm', onclick: function () { openAccountEditor(s.id, null); } }, '+ 子账号'),
+    h('button', {
+      class: 'btn sm ghost-danger',
+      onclick: function () { confirmDeleteShop(s); }
+    }, '删除')
+  ]));
+
+  return card;
+}
+function fillAccList(box, s){
+  var list = h('div', { class: 'acc-list' });
+  (s.accounts || []).forEach(function (a) {
+    var slots = deviceSlotsOf(a.phone);
+    var row = h('div', { class: 'acc-item' }, [
+      h('span', { class: 'nm', text: a.name || '(未命名)' }),
+      h('span', { class: 'mono', text: a.phone || '无号码' }),
+      a.holder ? h('span', { class: 'chip gray', text: a.holder }) : null
+    ]);
+    slots.forEach(function (x) { row.appendChild(h('span', { class: 'slot-tag', text: x.dev.name + '·' + x.slot })); });
+    row.appendChild(h('button', {
+      class: 'btn sm', style: { marginLeft: 'auto' },
+      onclick: function () { openAccountEditor(s.id, a.id); }
+    }, '改'));
+    list.appendChild(row);
+  });
+  if (!(s.accounts || []).length) {
+    list.appendChild(h('div', { style: { fontSize: '12.5px', color: '#8c97a8' }, text: '还没有子账号' }));
+  }
+  box.appendChild(list);
+}
+
+/* SECTION: view accounts */
+function renderAccounts(main){
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '子账号' }),
+    h('p', { text: '按店铺、号主或平台分组查看，一眼看清谁在管哪些号' })
+  ]));
+
+  var allRows = allAccountRows();
+  var noPhone = 0, noHolder = 0, noCard = 0;
+  var holderMap = {};
+  allRows.forEach(function (r) {
+    if (!normPhone(r.acc.phone)) noPhone++;
+    if (!(r.acc.holder || '').trim()) noHolder++;
+    if (!deviceSlotsOf(r.acc.phone).length) noCard++;
+    var hd = (r.acc.holder || '未登记').trim();
+    holderMap[hd] = (holderMap[hd] || 0) + 1;
+  });
+  var holders = Object.keys(holderMap).filter(function (k) { return k !== '未登记'; });
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['子账号总数', allRows.length, '个'],
+    ['涉及店铺', state.shops.filter(function (s) { return (s.accounts || []).length; }).length, '家'],
+    ['涉及号主', holders.length, '人'],
+    ['缺手机号', noPhone, '个'],
+    ['缺号主', noHolder, '个'],
+    ['未装卡', noCard, '个']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜子账号 / 手机号 / 号主 / 店铺…', value: filters.accQ });
+  q.addEventListener('input', function () { filters.accQ = this.value; paint(); });
+  tb.appendChild(q);
+
+  var sSel = h('select', { style: { flex: '0 1 190px' } });
+  sSel.appendChild(h('option', { value: '', text: '全部店铺' }));
+  state.shops.slice().sort(function (a, b) { return (a.name || '').localeCompare(b.name || '', 'zh'); }).forEach(function (s) {
+    var o = h('option', { value: s.id, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (filters.accShop === s.id) o.selected = true;
+    sSel.appendChild(o);
+  });
+  sSel.addEventListener('change', function () { filters.accShop = this.value; paint(); });
+  tb.appendChild(sSel);
+
+  var hSel = h('select', { style: { flex: '0 1 130px' } });
+  hSel.appendChild(h('option', { value: '', text: '全部号主' }));
+  holders.sort().forEach(function (hd) {
+    var o = h('option', { value: hd, text: hd + '（' + holderMap[hd] + '）' });
+    if (accHolderFilter === hd) o.selected = true;
+    hSel.appendChild(o);
+  });
+  hSel.addEventListener('change', function () { accHolderFilter = this.value; paint(); });
+  tb.appendChild(hSel);
+
+  var fSel = h('select', { style: { flex: '0 1 130px' } });
+  [['', '全部'], ['nocard', '未装卡'], ['nophone', '缺手机号'], ['noholder', '缺号主']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (accIssueFilter === x[0]) o.selected = true;
+    fSel.appendChild(o);
+  });
+  fSel.addEventListener('change', function () { accIssueFilter = this.value; paint(); });
+  tb.appendChild(fSel);
+
+  var seg = h('div', { class: 'seg' });
+  [['shop', '按店铺'], ['holder', '按号主'], ['platform', '按平台'], ['flat', '平铺']].forEach(function (m) {
+    seg.appendChild(h('button', { class: accGroupMode === m[0] ? 'on' : '', onclick: function () {
+      accGroupMode = m[0]; render();
+    } }, m[1]));
+  });
+  tb.appendChild(seg);
+  main.appendChild(tb);
+
+  var cnt = h('div', { class: 'count-hint', style: { marginBottom: '8px' } });
+  main.appendChild(cnt);
+  var host = h('div');
+  main.appendChild(host);
+
+  function match(r){
+    if (filters.accShop && r.shop.id !== filters.accShop) return false;
+    var hd = (r.acc.holder || '').trim();
+    if (accHolderFilter && (hd || '未登记') !== accHolderFilter) return false;
+    if (accIssueFilter === 'nocard' && deviceSlotsOf(r.acc.phone).length) return false;
+    if (accIssueFilter === 'nophone' && normPhone(r.acc.phone)) return false;
+    if (accIssueFilter === 'noholder' && hd) return false;
+    var k = (filters.accQ || '').trim().toLowerCase();
+    if (!k) return true;
+    return [r.acc.name, r.acc.phone, r.acc.holder, r.acc.realName, r.acc.email, r.shop.name, r.shop.platform]
+      .join(' ').toLowerCase().indexOf(k) >= 0;
+  }
+
+  function accCard(r){
+    var slots = deviceSlotsOf(r.acc.phone).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
+    var box = h('div', {
+      class: 'mini-shop acc-card',
+      title: '点击编辑这个子账号',
+      onclick: function () { openAccountEditor(r.shop.id, r.acc.id); }
+    });
+    var hd = h('div', { class: 'ms-hd' });
+    if (accGroupMode !== 'platform') hd.appendChild(h('span', { class: 'chip ' + platformClass(r.shop.platform), style: { fontSize: '10.5px', padding: '0 5px' }, text: r.shop.platform || '—' }));
+    hd.appendChild(h('span', { class: 'ms-nm', text: r.acc.name || '(未命名)' }));
+    box.appendChild(hd);
+
+    if (accGroupMode !== 'shop' && accGroupMode !== 'platform') box.appendChild(h('div', { class: 'ms-row', text: '店铺 ' + (r.shop.name || '—') }));
+    if (r.acc.phone) box.appendChild(h('div', { class: 'ms-row mono', text: r.acc.phone }));
+    else box.appendChild(h('div', { class: 'ms-row', style: { color: 'var(--danger)' }, text: '缺手机号' }));
+
+    var tags = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' } });
+    if (r.acc.holder) tags.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10.5px', padding: '0 5px' }, text: r.acc.holder }));
+    else tags.appendChild(h('span', { class: 'health warn', text: '缺号主' }));
+    if (r.acc.realName) tags.appendChild(h('span', { class: 'chip tb', style: { fontSize: '10.5px', padding: '0 5px' }, text: '实名:' + r.acc.realName }));
+    if (slots) tags.appendChild(h('span', { class: 'slot-tag', text: slots }));
+    else tags.appendChild(h('span', { class: 'health warn', text: '未装卡' }));
+    box.appendChild(tags);
+    return box;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var rows = allRows.filter(match);
+    cnt.textContent = '共 ' + rows.length + ' 个子账号（总计 ' + allRows.length + ' 个）';
+    if (!rows.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有匹配的子账号' }), '换个关键词或清空筛选']));
+      return;
+    }
+
+    if (accGroupMode === 'flat') {
+      var wrap = h('div', { class: 'table-wrap' });
+      var t = h('table');
+      var thead = h('thead');
+      thead.appendChild(h('tr', null, ['平台', '店铺', '子账号', '手机号', '号主', '实名', '所在卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
+      t.appendChild(thead);
+      var tbody = h('tbody');
+      rows.forEach(function (r) {
+        var slots = deviceSlotsOf(r.acc.phone).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
+        tbody.appendChild(h('tr', null, [
+          h('td', { class: 'nw' }, h('span', { class: 'chip ' + platformClass(r.shop.platform), text: r.shop.platform })),
+          h('td', { text: r.shop.name }),
+          h('td', { text: r.acc.name || '—' }),
+          h('td', { class: 'nw mono', text: r.acc.phone || '—' }),
+          h('td', { text: r.acc.holder || '—' }),
+          h('td', { text: r.acc.realName || '—' }),
+          h('td', { class: 'nw' }, slots ? h('span', { class: 'slot-tag', text: slots }) : h('span', { class: 'health warn', text: '未装卡' })),
+          h('td', { class: 'nw' }, h('button', { class: 'btn sm', onclick: function () { openAccountEditor(r.shop.id, r.acc.id); } }, '编辑'))
+        ]));
+      });
+      t.appendChild(tbody);
+      wrap.appendChild(t);
+      host.appendChild(wrap);
+      return;
+    }
+
+    var groups = {};
+    rows.forEach(function (r) {
+      var key;
+      if (accGroupMode === 'shop') key = (r.shop.platform || '') + ' · ' + (r.shop.name || '未命名店铺');
+      else if (accGroupMode === 'holder') key = (r.acc.holder || '未登记号主').trim();
+      else key = r.shop.platform || '未分类';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(r);
+    });
+    var keys = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; });
+    keys.forEach(function (k) {
+      var arr = groups[k];
+      var noCardCnt = arr.filter(function (r) { return !deviceSlotsOf(r.acc.phone).length; }).length;
+      var gkey = accGroupMode + '|' + k;
+      var open = accGroupOpen[gkey] !== false;
+      var grp = h('div', { class: 'grp' });
+      grp.appendChild(h('div', { class: 'grp-hd', onclick: function () {
+        accGroupOpen[gkey] = !(accGroupOpen[gkey] !== false);
+        render();
+      } }, [
+        h('div', { class: 'grp-title', text: k }),
+        h('div', { class: 'grp-meta' }, [
+          h('span', { class: 'chip', text: arr.length + ' 个账号' }),
+          noCardCnt ? h('span', { class: 'health warn', text: noCardCnt + ' 个未装卡' }) : h('span', { class: 'health ok', text: '均已装卡' }),
+          h('span', { style: { color: '#8c97a8', fontSize: '12px' }, text: open ? '收起 ▴' : '展开 ▾' })
+        ])
+      ]));
+      if (open) {
+        var body = h('div', { class: 'grp-body' });
+        arr.forEach(function (r) { body.appendChild(accCard(r)); });
+        grp.appendChild(body);
+      }
+      host.appendChild(grp);
+    });
+  }
+  paint();
+}
+
+var accGroupMode = 'shop';
+var accHolderFilter = '';
+var accIssueFilter = '';
+var accGroupOpen = {};
+
+/* SECTION: view tickets */
+var TICKET_TYPES = ['商品上架', '商品下架', '商品优化', '推广优化', '商品组图', '主图设计',
+  '详情页优化', '价格调整', '活动报名', '库存调整', '店铺装修', '违规处理', '资料补充', '客服配置', '其他'];
+var TICKET_STATUS = ['待处理', '进行中', '已完成', '已归档', '已取消'];
+var TICKET_PRI = ['紧急', '高', '中', '低'];
+var tkFilter = { q: '', status: '', type: '', shop: '', pri: '' };
+var tkMode = 'board';
+
+function ticketAgeDays(t){
+  if (!t.createdAt) return 0;
+  var d = new Date(t.createdAt.replace(/-/g, '/'));
+  if (isNaN(d.getTime())) return 0;
+  return Math.floor((Date.now() - d.getTime()) / 86400000);
+}
+function nextTicketNo(){
+  var d = new Date();
+  var prefix = 'GD' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  var maxSeq = 0;
+  (state.tickets || []).forEach(function (t) {
+    var no = String(t.no || '');
+    if (no.indexOf(prefix) === 0) {
+      var tail = no.slice(prefix.length + 1);
+      var n = parseInt(tail, 10);
+      if (!isNaN(n) && n > maxSeq) maxSeq = n;
+    } else {
+      var m = no.match(/-(\d+)$/);
+      if (m) {
+        var n2 = parseInt(m[1], 10);
+        if (!isNaN(n2) && n2 > maxSeq && n2 < 10000) maxSeq = n2;
+      }
+    }
+  });
+  return prefix + '-' + pad2(maxSeq + 1);
+}
+function ticketAutoStatus(t){
+  /* 已完成超过 3 天自动归档 */
+  if (t.status === '已完成' && t.doneAt) {
+    var d = new Date(t.doneAt.replace(/-/g, '/'));
+    if (!isNaN(d.getTime()) && (Date.now() - d.getTime()) > 3 * 86400000) {
+      t.status = '已归档';
+      return true;
+    }
+  }
+  return false;
+}
+
+function renderTickets(main){
+  /* 自动归档检查 */
+  var changed = false;
+  (state.tickets || []).forEach(function (t) { if (ticketAutoStatus(t)) changed = true; });
+  if (changed) saveSoon();
+
+  var all = state.tickets || [];
+  var cnt = { '待处理': 0, '进行中': 0, '已完成': 0, '已归档': 0, '已取消': 0 };
+  var overdue = 0;
+  all.forEach(function (t) {
+    cnt[t.status] = (cnt[t.status] || 0) + 1;
+    if ((t.status === '待处理' || t.status === '进行中') && ticketAgeDays(t) >= 3) overdue++;
+  });
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '工单' }),
+    h('p', { text: '所有店铺的运营工单，完成自动变绿，3 天后自动归档' })
+  ]));
+
+  /* ===== 常驻快速新建栏 ===== */
+  var qk = { platform: '', shopName: '', type: '商品上架', title: '', priority: '中', owner: '' };
+
+  var qkPanel = h('div', {
+    style: {
+      background: 'linear-gradient(135deg,#eef3ff,#f7faff)',
+      border: '1px solid #cfdcf5', borderRadius: '11px', padding: '10px 11px', marginBottom: '10px'
+    }
+  });
+  var qkHead = h('div', { style: { display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '8px', flexWrap: 'wrap' } }, [
+    h('span', { style: { fontSize: '13px', fontWeight: '700', color: '#1c4fd6' }, text: '快速新建工单' }),
+    h('span', { class: 'health warn', text: '未完成 ' + (cnt['待处理'] + cnt['进行中']) + ' 个' }),
+    h('span', { style: { fontSize: '11.5px', color: 'var(--muted)' }, text: '填标题就够，回车即建；详细要求可建后再补' })
+  ]);
+  qkPanel.appendChild(qkHead);
+
+  var qkRow = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } });
+
+  /* 店铺（可搜索） */
+  var qkShop = h('input', { type: 'text', placeholder: '店铺（可搜）', style: { flex: '1 1 150px', minWidth: '0' } });
+  qkShop.setAttribute('list', 'qkShopList');
+  var qkDl = h('datalist', { id: 'qkShopList' });
+  var seenQk = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seenQk[key]) return;
+    seenQk[key] = 1;
+    var o = h('option', { value: (s.platform || '') + ' · ' + (s.name || '') });
+    qkDl.appendChild(o);
+  });
+  qkShop.addEventListener('input', function () {
+    var v = (this.value || '').trim();
+    var hit = null;
+    (state.shops || []).forEach(function (s) {
+      var label = (s.platform || '') + ' · ' + (s.name || '');
+      if (label === v) hit = s;
+    });
+    if (hit) { qk.platform = hit.platform; qk.shopName = hit.name; }
+    else { qk.platform = ''; qk.shopName = ''; }
+  });
+  qkRow.appendChild(qkShop);
+  qkRow.appendChild(qkDl);
+
+  /* 类型 */
+  var qkType = h('select', { style: { flex: '0 1 110px' } });
+  TICKET_TYPES.forEach(function (t) {
+    var o = h('option', { value: t, text: t });
+    if (t === qk.type) o.selected = true;
+    qkType.appendChild(o);
+  });
+  qkType.addEventListener('change', function () { qk.type = this.value; });
+  qkRow.appendChild(qkType);
+
+  /* 优先级 */
+  var qkPri = h('select', { style: { flex: '0 1 88px' } });
+  TICKET_PRI.forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (p === qk.priority) o.selected = true;
+    qkPri.appendChild(o);
+  });
+  qkPri.addEventListener('change', function () { qk.priority = this.value; });
+  qkRow.appendChild(qkPri);
+
+  /* 标题 */
+  var qkTitle = h('input', { type: 'text', placeholder: '工单标题，例如：上架夏季新款 5 个 SKU', style: { flex: '2 1 220px', minWidth: '0' } });
+  qkRow.appendChild(qkTitle);
+
+  /* 负责人 */
+  var qkOwner = h('input', { type: 'text', placeholder: '负责人', style: { flex: '0 1 100px', minWidth: '0' } });
+  qkRow.appendChild(qkOwner);
+
+  function submitQuick(){
+    var title = (qkTitle.value || '').trim();
+    if (!title) { toast('请先填工单标题', 'err'); qkTitle.focus(); return; }
+    var t = {
+      id: uid(), no: nextTicketNo(),
+      platform: qk.platform, shopName: qk.shopName,
+      type: qk.type, title: title, desc: '',
+      priority: qk.priority, status: '待处理',
+      owner: (qkOwner.value || '').trim(), reporter: '',
+      createdAt: '', doneAt: '', note: ''
+    };
+    state.tickets.push(t);
+    saveState();
+    qkTitle.value = '';
+    qkOwner.value = '';
+    toast('已创建工单：' + title, 'ok');
+    render();
+  }
+
+  var qkBtn = h('button', { class: 'btn primary', style: { flex: '0 0 auto' }, onclick: submitQuick }, '+ 加入工单');
+  qkTitle.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitQuick(); });
+  qkOwner.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitQuick(); });
+  qkRow.appendChild(qkBtn);
+  qkPanel.appendChild(qkRow);
+  qkPanel.appendChild(h('div', { class: 'hint', style: { marginTop: '6px', fontSize: '11.5px' }, text: '提示：在标题框按回车即可直接建单。建完可在看板或列表里补详细说明、改状态。' }));
+  main.appendChild(qkPanel);
+
+  var stats = h('div', { class: 'tk-stats' });
+  [['待处理', 'wait'], ['进行中', 'doing'], ['已完成', 'done'], ['已归档', 'archive'], ['已取消', '']].forEach(function (x) {
+    stats.appendChild(h('div', {
+      class: 'tk-stat ' + x[1],
+      onclick: function () { tkFilter.status = (tkFilter.status === x[0] ? '' : x[0]); render(); }
+    }, [
+      h('div', { class: 'tk', text: x[0] }),
+      h('div', { class: 'tv', text: String(cnt[x[0]] || 0) })
+    ]));
+  });
+  stats.appendChild(h('div', { class: 'tk-stat' + (overdue ? ' wait' : ''), onclick: function () {
+    tkFilter.q = ''; tkFilter.type = ''; tkFilter.pri = ''; tkFilter.shop = '';
+    tkFilter.status = '__overdue';
+    render();
+  } }, [
+    h('div', { class: 'tk', text: '超3天未完成' }),
+    h('div', { class: 'tv', style: { color: overdue ? '#d94133' : '' }, text: String(overdue) })
+  ]));
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜工单标题 / 店铺 / 说明 / 负责人…', value: tkFilter.q });
+  q.addEventListener('input', function () { tkFilter.q = this.value; paint(); });
+  tb.appendChild(q);
+
+  var shopSel = h('select', { style: { flex: '0 1 180px' } });
+  shopSel.appendChild(h('option', { value: '', text: '全部店铺' }));
+  var seenShop = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seenShop[key]) return;
+    seenShop[key] = 1;
+    var o = h('option', { value: key, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (tkFilter.shop === key) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () { tkFilter.shop = this.value; paint(); });
+  tb.appendChild(shopSel);
+
+  var typeSel = h('select', { style: { flex: '0 1 120px' } });
+  typeSel.appendChild(h('option', { value: '', text: '全部类型' }));
+  TICKET_TYPES.forEach(function (t) {
+    var o = h('option', { value: t, text: t });
+    if (tkFilter.type === t) o.selected = true;
+    typeSel.appendChild(o);
+  });
+  typeSel.addEventListener('change', function () { tkFilter.type = this.value; paint(); });
+  tb.appendChild(typeSel);
+
+  var priSel = h('select', { style: { flex: '0 1 100px' } });
+  priSel.appendChild(h('option', { value: '', text: '全部优先' }));
+  TICKET_PRI.forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (tkFilter.pri === p) o.selected = true;
+    priSel.appendChild(o);
+  });
+  priSel.addEventListener('change', function () { tkFilter.pri = this.value; paint(); });
+  tb.appendChild(priSel);
+
+  var seg = h('div', { class: 'seg' });
+  [['board', '看板'], ['list', '列表']].forEach(function (m) {
+    seg.appendChild(h('button', { class: tkMode === m[0] ? 'on' : '', onclick: function () {
+      tkMode = m[0]; render();
+    } }, m[1]));
+  });
+  tb.appendChild(seg);
+  tb.appendChild(h('button', { class: 'btn primary', onclick: function () { openTicketEditor(null); } }, '+ 新建工单'));
+  main.appendChild(tb);
+
+  var cntHint = h('div', { class: 'count-hint', style: { marginBottom: '8px' } });
+  main.appendChild(cntHint);
+  var host = h('div');
+  main.appendChild(host);
+
+  function match(t){
+    if (tkFilter.status === '__overdue') {
+      if (!((t.status === '待处理' || t.status === '进行中') && ticketAgeDays(t) >= 3)) return false;
+    } else if (tkFilter.status && t.status !== tkFilter.status) return false;
+    if (tkFilter.type && t.type !== tkFilter.type) return false;
+    if (tkFilter.pri && t.priority !== tkFilter.pri) return false;
+    if (tkFilter.shop && (t.platform + '::' + t.shopName) !== tkFilter.shop) return false;
+    var k = (tkFilter.q || '').trim().toLowerCase();
+    if (!k) return true;
+    return [t.no, t.title, t.desc, t.shopName, t.platform, t.owner, t.reporter, t.type, t.note]
+      .join(' ').toLowerCase().indexOf(k) >= 0;
+  }
+
+  function card(t){
+    var cls = 'tk-card p-' + (t.priority || '中');
+    if (t.status === '已完成') cls += ' done';
+    if (t.status === '已归档' || t.status === '已取消') cls += ' archived';
+    var box = h('div', { class: cls, onclick: function () { openTicketEditor(t); } });
+    box.appendChild(h('div', { class: 'tk-ttl', text: t.title || '(无标题)' }));
+    var meta = h('div', { class: 'tk-meta' });
+    meta.appendChild(h('span', { class: 'badge pri-' + (t.priority || '中'), text: t.priority || '中' }));
+    if (t.type) meta.appendChild(h('span', { class: 'chip ' + platformClass(t.platform), style: { fontSize: '10px', padding: '0 5px' }, text: t.type }));
+    if (t.status !== '待处理' && t.status !== '进行中') meta.appendChild(h('span', { class: 'badge st-' + t.status, text: t.status }));
+    box.appendChild(meta);
+    var info = [];
+    if (t.shopName) info.push(t.shopName);
+    if (t.owner) info.push('负责:' + t.owner);
+    if (info.length) box.appendChild(h('div', { class: 'tk-meta', style: { marginTop: '3px' }, text: info.join(' · ') }));
+    var age = ticketAgeDays(t);
+    if ((t.status === '待处理' || t.status === '进行中') && age >= 3) {
+      box.appendChild(h('div', { style: { marginTop: '3px' } }, h('span', { class: 'health warn', text: '已挂 ' + age + ' 天' })));
+    }
+    return box;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var list = all.filter(match);
+    cntHint.textContent = '共 ' + list.length + ' 个工单（总计 ' + all.length + ' 个）';
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [
+        h('strong', { text: all.length ? '没有匹配的工单' : '还没有工单' }),
+        all.length ? '换个筛选条件试试' : '点右上角「+ 新建工单」开始派活'
+      ]));
+      return;
+    }
+    if (tkMode === 'list') {
+      var PRI_ORDER = { '紧急': 0, '高': 1, '中': 2, '低': 3 };
+      var ST_ORDER = { '待处理': 0, '进行中': 1, '已完成': 2, '已归档': 3, '已取消': 4 };
+      var sorted = list.slice().sort(function (a, b) {
+        var sa = ST_ORDER[a.status] === undefined ? 9 : ST_ORDER[a.status];
+        var sb = ST_ORDER[b.status] === undefined ? 9 : ST_ORDER[b.status];
+        if (sa !== sb) return sa - sb;
+        var pa = PRI_ORDER[a.priority] === undefined ? 9 : PRI_ORDER[a.priority];
+        var pb = PRI_ORDER[b.priority] === undefined ? 9 : PRI_ORDER[b.priority];
+        if (pa !== pb) return pa - pb;
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+      });
+      /* 未完成分组标题 */
+      var openCount = sorted.filter(function (x) { return x.status === '待处理' || x.status === '进行中'; }).length;
+      var doneCount = sorted.length - openCount;
+      var wrap = h('div', { class: 'table-wrap' });
+      var t = h('table');
+      var thead = h('thead');
+      thead.appendChild(h('tr', null, ['工单号', '店铺', '类型', '标题', '优先级', '状态', '负责人', '创建', '操作'].map(function (x) { return h('th', { text: x }); })));
+      t.appendChild(thead);
+      var tbody = h('tbody');
+
+      var openHead = h('tr', null, h('td', {
+        colspan: '9',
+        style: { background: '#fdf6e8', fontSize: '12px', fontWeight: '700', color: '#9a6a05', padding: '5px 9px' }
+      }, '未完成 · ' + openCount + ' 个（按优先级排序）'));
+      tbody.appendChild(openHead);
+
+      var finishedShown = false;
+      sorted.forEach(function (tk) {
+        var isOpen = tk.status === '待处理' || tk.status === '进行中';
+        if (!isOpen && !finishedShown) {
+          finishedShown = true;
+          tbody.appendChild(h('tr', null, h('td', {
+            colspan: '9',
+            style: { background: '#f2f5fa', fontSize: '12px', fontWeight: '700', color: '#5a6880', padding: '5px 9px' }
+          }, '已完成 / 已归档 · ' + doneCount + ' 个')));
+        }
+        tbody.appendChild(h('tr', { style: { cursor: 'pointer' }, onclick: function () { openTicketEditor(tk); } }, [
+          h('td', { class: 'nw mono', text: tk.no || '—' }),
+          h('td', { text: (tk.platform || '') + ' ' + (tk.shopName || '') }),
+          h('td', { class: 'nw', text: tk.type || '—' }),
+          h('td', { text: tk.title || '—' }),
+          h('td', { class: 'nw' }, h('span', { class: 'badge pri-' + (tk.priority || '中'), text: tk.priority || '中' })),
+          h('td', { class: 'nw' }, h('span', { class: 'badge st-' + (tk.status || '待处理'), text: tk.status || '待处理' })),
+          h('td', { class: 'nw', text: tk.owner || '—' }),
+          h('td', { class: 'nw', text: (tk.createdAt || '').slice(5, 16) }),
+          h('td', { class: 'nw' }, h('button', {
+            class: 'btn sm',
+            onclick: function (e) { if (e && e.stopPropagation) e.stopPropagation(); openTicketEditor(tk); }
+          }, '打开'))
+        ]));
+      });
+      t.appendChild(tbody);
+      wrap.appendChild(t);
+      host.appendChild(wrap);
+      return;
+    }
+
+    /* 看板 */
+    var cols = TICKET_STATUS.slice(0, 4);
+    var board = h('div', { class: 'tk-board' });
+    var colorMap = { '待处理': '#c98a05', '进行中': '#2f6bff', '已完成': '#119a67', '已归档': '#8c97a8' };
+    cols.forEach(function (st) {
+      var arr = list.filter(function (t) { return t.status === st; });
+      var col = h('div', { class: 'tk-col' });
+      col.appendChild(h('div', { class: 'tk-col-hd' }, [
+        h('span', { class: 'tk-dot', style: { background: colorMap[st] } }),
+        h('span', { text: st }),
+        h('span', { class: 'chip', style: { marginLeft: 'auto' }, text: String(arr.length) })
+      ]));
+      if (!arr.length) col.appendChild(h('div', { class: 'tk-empty', text: '暂无' }));
+      arr.forEach(function (t) { col.appendChild(card(t)); });
+      board.appendChild(col);
+    });
+    host.appendChild(board);
+  }
+  paint();
+}
+
+function openTicketEditor(tk){
+  var isNew = !tk;
+  var d = tk ? JSON.parse(JSON.stringify(tk)) : {
+    id: uid(), no: nextTicketNo(), platform: '', shopName: '', type: '商品上架',
+    title: '', desc: '', priority: '中', status: '待处理', owner: '', reporter: '',
+    createdAt: '', doneAt: '', note: ''
+  };
+
+  var g = h('div', { class: 'form-grid' });
+
+  /* 店铺选择 */
+  var shopSel = h('select');
+  shopSel.appendChild(h('option', { value: '', text: '— 选择店铺 —' }));
+  var seen = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seen[key]) return;
+    seen[key] = 1;
+    var o = h('option', { value: key, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (d.platform === s.platform && d.shopName === s.name) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () {
+    var v = this.value;
+    if (!v) { d.platform = ''; d.shopName = ''; return; }
+    var parts = v.split('::');
+    d.platform = parts[0];
+    d.shopName = parts[1];
+  });
+
+  var typeSel = h('select');
+  TICKET_TYPES.forEach(function (t) {
+    var o = h('option', { value: t, text: t });
+    if (d.type === t) o.selected = true;
+    typeSel.appendChild(o);
+  });
+  typeSel.addEventListener('change', function () { d.type = this.value; });
+
+  var priSel = h('select');
+  TICKET_PRI.forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (d.priority === p) o.selected = true;
+    priSel.appendChild(o);
+  });
+  priSel.addEventListener('change', function () { d.priority = this.value; });
+
+  var stSel = h('select');
+  TICKET_STATUS.forEach(function (s) {
+    var o = h('option', { value: s, text: s });
+    if ((d.status || '待处理') === s) o.selected = true;
+    stSel.appendChild(o);
+  });
+  stSel.addEventListener('change', function () {
+    d.status = this.value;
+    if (this.value === '已完成' || this.value === '已归档') {
+      if (!d.doneAt) d.doneAt = todayText();
+    }
+  });
+
+  g.appendChild(field('所属店铺', shopSel));
+  g.appendChild(field('工单类型', typeSel));
+  g.appendChild(field('优先级', priSel));
+  g.appendChild(field('状态', stSel));
+
+  var descBox = h('textarea', { style: { minHeight: '76px' }, placeholder: '要做什么、注意事项、交付标准…' });
+  descBox.value = d.desc || '';
+  descBox.addEventListener('input', function () { d.desc = this.value; });
+
+  var body = h('div', [
+    h('div', { class: 'hint', style: { marginBottom: '8px' } }, '工单号：' + (d.no || '自动生成') + (d.createdAt ? ' · 创建于 ' + d.createdAt : '')),
+    g,
+    field('工单标题 *', textInput(d.title, '例如：夏季新款主图上架', function (v) { d.title = v; })),
+    field('详细说明', descBox),
+    h('div', { class: 'form-grid' }, [
+      field('负责人', textInput(d.owner, '谁来做', function (v) { d.owner = v; })),
+      field('提出人', textInput(d.reporter, '谁提的需求', function (v) { d.reporter = v; }))
+    ]),
+    field('备注', textInput(d.note, '补充信息', function (v) { d.note = v; })),
+    h('div', { class: 'hint', text: '完成时间：状态改为「已完成」时自动记录；完成 3 天后自动归档。' })
+  ]);
+
+  /* 快捷操作 */
+  var quick = h('div', { class: 'btn-row', style: { marginBottom: '10px' } });
+  if (!isNew) {
+    [['开始处理', '进行中'], ['标记完成', '已完成'], ['归档', '已归档']].forEach(function (x) {
+      quick.appendChild(h('button', { class: 'btn sm', onclick: function () {
+        d.status = x[1];
+        if (x[1] === '已完成' || x[1] === '已归档') d.doneAt = d.doneAt || todayText();
+        saveTicket(); toast('已更新为' + x[1], 'ok');
+      } }, x[0]));
+    });
+  }
+
+  function saveTicket(){
+    if (!String(d.title || '').trim()) { toast('工单标题不能为空', 'err'); return; }
+    if (!d.createdAt) d.createdAt = todayText();
+    if ((d.status === '已完成' || d.status === '已归档') && !d.doneAt) d.doneAt = todayText();
+    if (isNew) {
+      state.tickets.push(d);
+    } else {
+      for (var i = 0; i < state.tickets.length; i++) {
+        if (state.tickets[i].id === tk.id) { state.tickets[i] = d; break; }
+      }
+    }
+    saveState(); closeModal(); render();
+  }
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    (!isNew) ? h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('确定删除工单「' + (d.title || '') + '」？')) return;
+      state.tickets = state.tickets.filter(function (x) { return x.id !== tk.id; });
+      saveState(); closeModal(); render(); toast('已删除工单', 'ok');
+    } }, '删除') : null,
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: saveTicket }, isNew ? '创建工单' : '保存')
+  ]);
+
+  var wrapBody = h('div', [quick, body]);
+  openModal(isNew ? '新建工单' : '工单 · ' + (d.no || ''), wrapBody, foot);
+}
+
+/* SECTION: view reminders */
+var REM_CATS = ['保证金', '营业执照', '身份证', '品牌授权', '平台年费', '活动报名', '合同到期', '质检报告', '商标续展', '其他'];
+var remFilter = { q: '', cat: '', status: '' };
+
+function daysLeft(dateStr){
+  if (!dateStr) return null;
+  var d = new Date(String(dateStr).replace(/[-/]/g, '/'));
+  if (isNaN(d.getTime())) return null;
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+  d.setHours(0, 0, 0, 0);
+  return Math.round((d.getTime() - today.getTime()) / 86400000);
+}
+
+function renderReminders(main){
+  var all = state.reminders || [];
+  var active = all.filter(function (r) { return r.status !== '已处理'; });
+  var groups = { expired: [], soon: [], normal: [] };
+  active.forEach(function (r) {
+    var dl = daysLeft(r.dueDate);
+    r._days = dl;
+    if (dl === null) groups.normal.push(r);
+    else if (dl < 0) groups.expired.push(r);
+    else if (dl <= (parseInt(r.advanceDays, 10) || 30)) groups.soon.push(r);
+    else groups.normal.push(r);
+  });
+  all.forEach(function (r) { if (r._days === undefined) r._days = daysLeft(r.dueDate); });
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '到期提醒' }),
+    h('p', { text: '保证金、执照、授权、活动等关键日期，到期前自动提醒' })
+  ]));
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['已过期', groups.expired.length, '项'],
+    ['即将到期', groups.soon.length, '项'],
+    ['正常', groups.normal.length, '项'],
+    ['已处理', all.length - active.length, '项']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv', style: { color: (x[0] === '已过期' && x[1]) ? '#d94133' : ((x[0] === '即将到期' && x[1]) ? '#c98a05' : '') } }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜提醒事项 / 店铺 / 负责人…', value: remFilter.q });
+  q.addEventListener('input', function () { remFilter.q = this.value; paint(); });
+  tb.appendChild(q);
+
+  var catSel = h('select', { style: { flex: '0 1 120px' } });
+  catSel.appendChild(h('option', { value: '', text: '全部类别' }));
+  REM_CATS.forEach(function (c) {
+    var o = h('option', { value: c, text: c });
+    if (remFilter.cat === c) o.selected = true;
+    catSel.appendChild(o);
+  });
+  catSel.addEventListener('change', function () { remFilter.cat = this.value; paint(); });
+  tb.appendChild(catSel);
+
+  var stSel = h('select', { style: { flex: '0 1 110px' } });
+  [['', '全部状态'], ['待处理', '待处理'], ['已处理', '已处理']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (remFilter.status === x[0]) o.selected = true;
+    stSel.appendChild(o);
+  });
+  stSel.addEventListener('change', function () { remFilter.status = this.value; paint(); });
+  tb.appendChild(stSel);
+
+  tb.appendChild(h('button', { class: 'btn primary', onclick: function () { openReminderEditor(null); } }, '+ 新增提醒'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function match(r){
+    if (remFilter.cat && r.category !== remFilter.cat) return false;
+    if (remFilter.status && r.status !== remFilter.status) return false;
+    var k = (remFilter.q || '').trim().toLowerCase();
+    if (!k) return true;
+    return [r.title, r.platform, r.shopName, r.category, r.owner, r.note].join(' ').toLowerCase().indexOf(k) >= 0;
+  }
+
+  function remCard(r){
+    var dl = r._days;
+    var adv = parseInt(r.advanceDays, 10) || 30;
+    var borderColor = '#cfd8e6', bg = '#fff';
+    if (r.status === '已处理') { borderColor = '#119a67'; bg = '#f4fbf7'; }
+    else if (dl !== null && dl < 0) { borderColor = '#d94133'; bg = '#fffafa'; }
+    else if (dl !== null && dl <= adv) { borderColor = '#e0a33a'; bg = '#fffdf7'; }
+
+    var box = h('div', {
+      style: {
+        background: bg, border: '1px solid var(--line)',
+        borderLeft: '3px solid ' + borderColor, borderRadius: '11px', padding: '9px 10px', minWidth: '0'
+      }
+    });
+    var hd = h('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '3px' } });
+    hd.appendChild(h('span', { style: { fontSize: '13.5px', fontWeight: '700', wordBreak: 'break-all' }, text: r.title || '(无标题)' }));
+    if (r.category) hd.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10px', padding: '0 5px' }, text: r.category }));
+    box.appendChild(hd);
+
+    if (r.shopName) box.appendChild(h('div', { class: 'ms-row', text: (r.platform || '') + ' · ' + r.shopName }));
+    if (r.dueDate) {
+      var txt = '到期 ' + r.dueDate;
+      var tagCls = 'health ok';
+      if (r.status === '已处理') { txt += ' · 已处理'; tagCls = 'health ok'; }
+      else if (dl === null) { tagCls = 'health warn'; }
+      else if (dl < 0) { txt += ' · 已过期 ' + Math.abs(dl) + ' 天'; tagCls = 'health bad'; }
+      else if (dl === 0) { txt += ' · 今天到期'; tagCls = 'health bad'; }
+      else { txt += ' · 还剩 ' + dl + ' 天'; tagCls = dl <= adv ? 'health warn' : 'health ok'; }
+      var tagRow = h('div', { style: { display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginTop: '2px' } });
+      tagRow.appendChild(h('span', { class: tagCls, text: txt }));
+      if (r.owner) tagRow.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10px', padding: '0 5px' }, text: r.owner }));
+      box.appendChild(tagRow);
+    }
+    if (r.note) box.appendChild(h('div', { class: 'ms-row', style: { fontSize: '11px' }, text: r.note }));
+
+    var acts = h('div', { class: 'ms-act' }, [
+      h('button', { class: 'btn sm', onclick: function () { openReminderEditor(r); } }, '编辑')
+    ]);
+    if (r.status !== '已处理') {
+      acts.appendChild(h('button', { class: 'btn sm', onclick: function () {
+        r.status = '已处理'; saveState(); render(); toast('已标记处理', 'ok');
+      } }, '标记处理'));
+    }
+    box.appendChild(acts);
+    return box;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var list = all.filter(match);
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [
+        h('strong', { text: all.length ? '没有匹配的提醒' : '还没有到期提醒' }),
+        all.length ? '换个筛选条件' : '点「+ 新增提醒」开始记录关键日期'
+      ]));
+      return;
+    }
+    var adv = function (r) { return parseInt(r.advanceDays, 10) || 30; };
+    var blocks = [
+      { title: '已过期', color: '#d94133', items: list.filter(function (r) { return r.status !== '已处理' && r._days !== null && r._days < 0; }) },
+      { title: '即将到期', color: '#c98a05', items: list.filter(function (r) { return r.status !== '已处理' && r._days !== null && r._days >= 0 && r._days <= adv(r); }) },
+      { title: '时间充足', color: '#2f6bff', items: list.filter(function (r) { return r.status !== '已处理' && !(r._days !== null && r._days <= adv(r)); }) },
+      { title: '已处理', color: '#119a67', items: list.filter(function (r) { return r.status === '已处理'; }) }
+    ];
+    blocks.forEach(function (b) {
+      if (!b.items.length) return;
+      var grp = h('div', { class: 'grp' });
+      grp.appendChild(h('div', { class: 'grp-hd' }, [
+        h('span', { class: 'tk-dot', style: { background: b.color } }),
+        h('div', { class: 'grp-title', text: b.title }),
+        h('div', { class: 'grp-meta' }, h('span', { class: 'chip', text: b.items.length + ' 项' }))
+      ]));
+      var body = h('div', { class: 'grp-body' });
+      b.items.slice().sort(function (x, y) {
+        var dx = x._days === null ? 99999 : x._days;
+        var dy = y._days === null ? 99999 : y._days;
+        return dx - dy;
+      }).forEach(function (r) { body.appendChild(remCard(r)); });
+      grp.appendChild(body);
+      host.appendChild(grp);
+    });
+  }
+  paint();
+}
+
+function openReminderEditor(src){
+  var isNew = !src;
+  var d = src ? JSON.parse(JSON.stringify(src)) : {
+    id: uid(), title: '', platform: '', shopName: '', category: '保证金',
+    dueDate: '', advanceDays: '30', owner: '', status: '待处理', note: ''
+  };
+
+  var g = h('div', { class: 'form-grid' });
+
+  var shopSel = h('select');
+  shopSel.appendChild(h('option', { value: '', text: '— 不关联店铺 —' }));
+  var seen = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seen[key]) return;
+    seen[key] = 1;
+    var o = h('option', { value: key, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (d.platform === s.platform && d.shopName === s.name) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () {
+    if (!this.value) { d.platform = ''; d.shopName = ''; return; }
+    var p = this.value.split('::');
+    d.platform = p[0]; d.shopName = p[1];
+  });
+
+  var catSel = h('select');
+  REM_CATS.forEach(function (c) {
+    var o = h('option', { value: c, text: c });
+    if (d.category === c) o.selected = true;
+    catSel.appendChild(o);
+  });
+  catSel.addEventListener('change', function () { d.category = this.value; });
+
+  var stSel = h('select');
+  ['待处理', '已处理'].forEach(function (s) {
+    var o = h('option', { value: s, text: s });
+    if (d.status === s) o.selected = true;
+    stSel.appendChild(o);
+  });
+  stSel.addEventListener('change', function () { d.status = this.value; });
+
+  g.appendChild(field('关联店铺', shopSel));
+  g.appendChild(field('类别', catSel));
+  g.appendChild(field('到期日期', textInput(d.dueDate, '例如 2026-12-31', function (v) { d.dueDate = v; })));
+  g.appendChild(field('提前多少天提醒', textInput(d.advanceDays, '例如 30', function (v) { d.advanceDays = v; })));
+  g.appendChild(field('负责人', textInput(d.owner, '选填', function (v) { d.owner = v; })));
+  g.appendChild(field('状态', stSel));
+
+  var body = h('div', [
+    field('提醒事项 *', textInput(d.title, '例如 嘉利特保证金续缴', function (v) { d.title = v; })),
+    g,
+    field('备注', textInput(d.note, '补充说明', function (v) { d.note = v; }))
+  ]);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    (!isNew) ? h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('确定删除该提醒？')) return;
+      state.reminders = state.reminders.filter(function (x) { return x.id !== src.id; });
+      saveState(); closeModal(); render(); toast('已删除', 'ok');
+    } }, '删除') : null,
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!String(d.title || '').trim()) { toast('提醒事项不能为空', 'err'); return; }
+      if (isNew) state.reminders.push(d);
+      else {
+        for (var i = 0; i < state.reminders.length; i++) {
+          if (state.reminders[i].id === src.id) { state.reminders[i] = d; break; }
+        }
+      }
+      saveState(); closeModal(); render(); toast(isNew ? '已新增提醒' : '已保存', 'ok');
+    } }, isNew ? '新增' : '保存')
+  ]);
+  openModal(isNew ? '新增到期提醒' : '编辑提醒', body, foot);
+}
+
+/* SECTION: view records */
+var recFilter = { q: '', shop: '' };
+
+function renderRecords(main){
+  var all = state.records || [];
+  var totalSales = 0, totalOrders = 0, totalCost = 0, totalRefund = 0;
+  all.forEach(function (r) {
+    totalSales += parseFloat(r.sales) || 0;
+    totalOrders += parseInt(r.orders, 10) || 0;
+    totalRefund += parseFloat(r.refund) || 0;
+    totalCost += (parseFloat(r.adCost) || 0) + (parseFloat(r.shipCost) || 0) + (parseFloat(r.otherCost) || 0);
+  });
+  var net = totalSales - totalRefund - totalCost;
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '经营台账' }),
+    h('p', { text: '按店铺记录销售额、订单、退款与成本，自动算净利' })
+  ]));
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['销售额', Math.round(totalSales), '元'],
+    ['订单数', totalOrders, '单'],
+    ['退款额', Math.round(totalRefund), '元'],
+    ['总成本', Math.round(totalCost), '元'],
+    ['净利估算', Math.round(net), '元'],
+    ['记录数', all.length, '条']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv', style: { color: x[0] === '净利估算' ? (x[1] >= 0 ? '#119a67' : '#d94133') : '' } }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜店铺 / 备注…', value: recFilter.q });
+  q.addEventListener('input', function () { recFilter.q = this.value; paint(); });
+  tb.appendChild(q);
+
+  var shopSel = h('select', { style: { flex: '0 1 190px' } });
+  shopSel.appendChild(h('option', { value: '', text: '全部店铺' }));
+  var seen = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seen[key]) return;
+    seen[key] = 1;
+    var o = h('option', { value: key, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (recFilter.shop === key) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () { recFilter.shop = this.value; paint(); });
+  tb.appendChild(shopSel);
+
+  tb.appendChild(h('button', { class: 'btn primary', onclick: function () { openRecordEditor(null); } }, '+ 记一笔'));
+  tb.appendChild(h('button', { class: 'btn', onclick: exportRecordsCsv }, '导出'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function match(r){
+    if (recFilter.shop && (r.platform + '::' + r.shopName) !== recFilter.shop) return false;
+    var k = (recFilter.q || '').trim().toLowerCase();
+    if (!k) return true;
+    return [r.date, r.platform, r.shopName, r.note].join(' ').toLowerCase().indexOf(k) >= 0;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var list = all.filter(match);
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [
+        h('strong', { text: all.length ? '没有匹配的记录' : '还没有经营记录' }),
+        all.length ? '换个筛选条件' : '点「+ 记一笔」开始记录每天的数据'
+      ]));
+      return;
+    }
+    var byShop = {};
+    list.forEach(function (r) {
+      var key = (r.platform || '') + '::' + (r.shopName || '未填店铺');
+      if (!byShop[key]) byShop[key] = { platform: r.platform, shopName: r.shopName, sales: 0, orders: 0, refund: 0, cost: 0, cnt: 0 };
+      byShop[key].sales += parseFloat(r.sales) || 0;
+      byShop[key].orders += parseInt(r.orders, 10) || 0;
+      byShop[key].refund += parseFloat(r.refund) || 0;
+      byShop[key].cost += (parseFloat(r.adCost) || 0) + (parseFloat(r.shipCost) || 0) + (parseFloat(r.otherCost) || 0);
+      byShop[key].cnt++;
+    });
+
+    var sm = h('div', { class: 'panel', style: { marginBottom: '10px' } });
+    sm.appendChild(h('h3', { text: '按店铺汇总（当前筛选）' }));
+    var st = h('table', { style: { minWidth: '640px' } });
+    var sth = h('thead');
+    sth.appendChild(h('tr', null, ['店铺', '记录数', '销售额', '订单', '退款', '成本', '净利'].map(function (x) { return h('th', { text: x }); })));
+    st.appendChild(sth);
+    var stb = h('tbody');
+    Object.keys(byShop).sort(function (a, b) { return byShop[b].sales - byShop[a].sales; }).forEach(function (k) {
+      var x = byShop[k];
+      var n = x.sales - x.refund - x.cost;
+      stb.appendChild(h('tr', null, [
+        h('td', { text: (x.platform || '') + ' ' + (x.shopName || '未填') }),
+        h('td', { class: 'nw', text: String(x.cnt) }),
+        h('td', { class: 'nw', text: Math.round(x.sales).toLocaleString() }),
+        h('td', { class: 'nw', text: String(x.orders) }),
+        h('td', { class: 'nw', text: Math.round(x.refund).toLocaleString() }),
+        h('td', { class: 'nw', text: Math.round(x.cost).toLocaleString() }),
+        h('td', { class: 'nw', style: { color: n >= 0 ? '#119a67' : '#d94133', fontWeight: '600' }, text: Math.round(n).toLocaleString() })
+      ]));
+    });
+    st.appendChild(stb);
+    var sw = h('div', { class: 'table-wrap' });
+    sw.appendChild(st);
+    sm.appendChild(sw);
+    host.appendChild(sm);
+
+    var dp = h('div', { class: 'panel' });
+    dp.appendChild(h('h3', { text: '明细记录 · ' + list.length + ' 条' }));
+    var wrap = h('div', { class: 'table-wrap' });
+    var t = h('table');
+    var th = h('thead');
+    th.appendChild(h('tr', null, ['日期', '店铺', '销售额', '订单', '退款', '推广', '快递', '其他', '净利', '操作'].map(function (x) { return h('th', { text: x }); })));
+    t.appendChild(th);
+    var tb2 = h('tbody');
+    list.slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }).forEach(function (r) {
+      var cost = (parseFloat(r.adCost) || 0) + (parseFloat(r.shipCost) || 0) + (parseFloat(r.otherCost) || 0);
+      var n = (parseFloat(r.sales) || 0) - (parseFloat(r.refund) || 0) - cost;
+      tb2.appendChild(h('tr', null, [
+        h('td', { class: 'nw', text: r.date || '—' }),
+        h('td', { text: (r.platform || '') + ' ' + (r.shopName || '') }),
+        h('td', { class: 'nw', text: Math.round(parseFloat(r.sales) || 0).toLocaleString() }),
+        h('td', { class: 'nw', text: r.orders || '—' }),
+        h('td', { class: 'nw', text: Math.round(parseFloat(r.refund) || 0).toLocaleString() }),
+        h('td', { class: 'nw', text: Math.round(parseFloat(r.adCost) || 0).toLocaleString() }),
+        h('td', { class: 'nw', text: Math.round(parseFloat(r.shipCost) || 0).toLocaleString() }),
+        h('td', { class: 'nw', text: Math.round(parseFloat(r.otherCost) || 0).toLocaleString() }),
+        h('td', { class: 'nw', style: { color: n >= 0 ? '#119a67' : '#d94133', fontWeight: '600' }, text: Math.round(n).toLocaleString() }),
+        h('td', { class: 'nw' }, h('button', { class: 'btn sm', onclick: function () { openRecordEditor(r); } }, '编辑'))
+      ]));
+    });
+    t.appendChild(tb2);
+    wrap.appendChild(t);
+    dp.appendChild(wrap);
+    host.appendChild(dp);
+  }
+  paint();
+}
+
+function openRecordEditor(src){
+  var isNew = !src;
+  var d = src ? JSON.parse(JSON.stringify(src)) : {
+    id: uid(), date: todayText().slice(0, 10), platform: '', shopName: '',
+    sales: '', orders: '', refund: '', refundOrders: '', adCost: '', shipCost: '', otherCost: '', note: ''
+  };
+
+  var shopSel = h('select');
+  shopSel.appendChild(h('option', { value: '', text: '— 选择店铺 —' }));
+  var seen = {};
+  (state.shops || []).forEach(function (s) {
+    var key = (s.platform || '') + '::' + (s.name || '');
+    if (seen[key]) return;
+    seen[key] = 1;
+    var o = h('option', { value: key, text: (s.platform || '') + ' · ' + (s.name || '') });
+    if (d.platform === s.platform && d.shopName === s.name) o.selected = true;
+    shopSel.appendChild(o);
+  });
+  shopSel.addEventListener('change', function () {
+    if (!this.value) { d.platform = ''; d.shopName = ''; return; }
+    var p = this.value.split('::');
+    d.platform = p[0]; d.shopName = p[1];
+  });
+
+  var g = h('div', { class: 'form-grid' });
+  g.appendChild(field('日期', textInput(d.date, '例如 2026-12-07', function (v) { d.date = v; })));
+  g.appendChild(field('店铺', shopSel));
+  g.appendChild(field('销售额', textInput(d.sales, '元', function (v) { d.sales = v; })));
+  g.appendChild(field('订单数', textInput(d.orders, '单', function (v) { d.orders = v; })));
+  g.appendChild(field('退款额', textInput(d.refund, '元', function (v) { d.refund = v; })));
+  g.appendChild(field('退款单数', textInput(d.refundOrders, '单', function (v) { d.refundOrders = v; })));
+  g.appendChild(field('推广费', textInput(d.adCost, '元', function (v) { d.adCost = v; })));
+  g.appendChild(field('快递费', textInput(d.shipCost, '元', function (v) { d.shipCost = v; })));
+  g.appendChild(field('其他成本', textInput(d.otherCost, '元', function (v) { d.otherCost = v; })));
+
+  var body = h('div', [
+    g,
+    field('备注', textInput(d.note, '补充说明', function (v) { d.note = v; })),
+    h('div', { class: 'hint', text: '净利 = 销售额 − 退款额 − (推广费 + 快递费 + 其他成本)。' })
+  ]);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    (!isNew) ? h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('确定删除该记录？')) return;
+      state.records = state.records.filter(function (x) { return x.id !== src.id; });
+      saveState(); closeModal(); render(); toast('已删除', 'ok');
+    } }, '删除') : null,
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!String(d.date || '').trim()) { toast('请填日期', 'err'); return; }
+      if (isNew) state.records.push(d);
+      else {
+        for (var i = 0; i < state.records.length; i++) {
+          if (state.records[i].id === src.id) { state.records[i] = d; break; }
+        }
+      }
+      saveState(); closeModal(); render(); toast(isNew ? '已记录' : '已保存', 'ok');
+    } }, isNew ? '记录' : '保存')
+  ]);
+  openModal(isNew ? '记一笔经营数据' : '编辑经营记录', body, foot);
+}
+
+function exportRecordsCsv(){
+  var rows = [['日期', '平台', '店铺', '销售额', '订单数', '退款额', '退款单数', '推广费', '快递费', '其他成本', '净利', '备注']];
+  (state.records || []).forEach(function (r) {
+    var cost = (parseFloat(r.adCost) || 0) + (parseFloat(r.shipCost) || 0) + (parseFloat(r.otherCost) || 0);
+    var n = (parseFloat(r.sales) || 0) - (parseFloat(r.refund) || 0) - cost;
+    rows.push([r.date, r.platform, r.shopName, r.sales, r.orders, r.refund, r.refundOrders,
+      r.adCost, r.shipCost, r.otherCost, Math.round(n), r.note]);
+  });
+  var csv = '\ufeff' + rows.map(function (row) {
+    return row.map(function (c) {
+      var s = (c === undefined || c === null) ? '' : String(c);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',');
+  }).join('\r\n');
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '经营台账-' + stamp() + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  toast('已导出经营台账', 'ok');
+}
+
+/* SECTION: view devices */
+function devPlatformClass(p){
+  if (p === '拼多多') return 'pdd';
+  if (p === '淘宝' || p === '淘工厂' || p === '1688') return 'tb';
+  if (p === '京东' || p === '京喜' || p === '惊喜自营') return 'jd';
+  if (p === '抖店') return 'dy';
+  return 'other';
+}
+
+/* 一个号码关联的全部店铺，按平台分组 */
+function phoneShopGroups(num){
+  var k = normPhone(num);
+  var groups = {};
+  if (!k) return [];
+  state.shops.forEach(function (s) {
+    var isReg = normPhone(s.regPhone) === k;
+    var isWit = normPhone(s.withdrawPhone) === k;
+    var accs = (s.accounts || []).filter(function (a) { return normPhone(a.phone) === k; });
+    if (!isReg && !isWit && !accs.length) return;
+    var pl = s.platform || '未分类';
+    if (!groups[pl]) groups[pl] = [];
+    var roles = [];
+    if (isReg) roles.push('注册');
+    if (isWit) roles.push('提现');
+    accs.forEach(function (a) { roles.push('子账号:' + (a.name || '')); });
+    groups[pl].push({ shop: s, roles: roles, accCount: accs.length });
+  });
+  var out = [];
+  Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; }).forEach(function (pl) {
+    out.push({ platform: pl, items: groups[pl] });
+  });
+  return out;
+}
+
+function phoneTotalShops(num){
+  var g = phoneShopGroups(num);
+  var n = 0;
+  g.forEach(function (x) { n += x.items.length; });
+  return n;
+}
+
+function renderDevices(main){
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '手机与卡' }),
+    h('p', { text: '每台手机、每个号码对应哪些平台和店铺，一屏看全' })
+  ]));
+
+  var totalPhones = state.devices.length;
+  var filledSlots = 0;
+  var emptySlots = 0;
+  var usedPhones = {};
+  state.devices.forEach(function (d) {
+    ['sim1', 'sim2'].forEach(function (k) {
+      if (normPhone(d[k])) { filledSlots++; usedPhones[normPhone(d[k])] = 1; }
+      else emptySlots++;
+    });
+  });
+  var allPhoneMap = allPhones();
+  var unassigned = Object.keys(allPhoneMap).filter(function (p) { return !usedPhones[p]; }).length;
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['手机总数', totalPhones, '台'],
+    ['已用卡槽', filledSlots, '个'],
+    ['空卡槽', emptySlots, '个'],
+    ['卡内号码', Object.keys(usedPhones).length, '个'],
+    ['未装卡号码', unassigned, '个']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var plats = {};
+  state.devices.forEach(function (d) {
+    ['sim1', 'sim2'].forEach(function (k) {
+      phoneShopGroups(d[k]).forEach(function (g) { plats[g.platform] = 1; });
+    });
+  });
+  var platList = Object.keys(plats).sort();
+
+  var tb = h('div', { class: 'toolbar' });
+  tb.appendChild(h('button', { class: 'btn primary', onclick: function () { openDeviceEditor(null); } }, '+ 新增手机'));
+
+  var platSel = h('select', { style: { flex: '0 1 130px' } });
+  platSel.appendChild(h('option', { value: '', text: '全部平台' }));
+  platList.forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (devPlat === p) o.selected = true;
+    platSel.appendChild(o);
+  });
+  platSel.addEventListener('change', function () { devPlat = this.value; draw(); });
+  tb.appendChild(platSel);
+
+  var q = h('input', { type: 'search', placeholder: '搜手机名 / 机型 / 号码 / 店铺 / 平台…', style: { flex: '1 1 170px', minWidth: '0' }, value: devFilter });
+  q.addEventListener('input', function () { devFilter = this.value; draw(); });
+  tb.appendChild(q);
+
+  var seg = h('div', { class: 'seg' });
+  [['card', '卡片'], ['table', '明细表'], ['assign', '填卡工具'], ['cap', '容量对照']].forEach(function (m) {
+    var b = h('button', { class: devMode === m[0] ? 'on' : '', onclick: function () {
+      devMode = m[0]; render();
+    } }, m[1]);
+    seg.appendChild(b);
+  });
+  tb.appendChild(seg);
+  tb.appendChild(h('button', { class: 'btn', onclick: function () { batchAddPhones(); } }, '批量加手机'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function matchDev(d){
+    if (devPlat) {
+      var has = false;
+      ['sim1', 'sim2'].forEach(function (k) {
+        phoneShopGroups(d[k]).forEach(function (g) { if (g.platform === devPlat) has = true; });
+      });
+      if (!has) return false;
+    }
+    var kw = (devFilter || '').trim().toLowerCase();
+    if (!kw) return true;
+    var hay = [d.name, d.brand, d.sim1, d.sim2, d.owner, d.status, d.note].join(' ');
+    ['sim1', 'sim2'].forEach(function (k) {
+      phoneShopGroups(d[k]).forEach(function (g) {
+        hay += ' ' + g.platform;
+        g.items.forEach(function (it) { hay += ' ' + it.shop.name + ' ' + it.roles.join(' '); });
+      });
+    });
+    return hay.toLowerCase().indexOf(kw) >= 0;
+  }
+
+  function draw(){
+    host.textContent = '';
+    if (devMode === 'assign') { drawAssign(); return; }
+    if (devMode === 'cap') { drawCap(); return; }
+    var list = state.devices.filter(matchDev);
+    if (devMode === 'card') drawCards(list); else drawTable(list);
+  }
+
+  /* 填卡工具：列出所有已用号码，勾选后可批量装到某台手机的卡槽 */
+  function drawAssign(){
+    var usedMap = {};
+    state.devices.forEach(function (d) {
+      ['sim1', 'sim2'].forEach(function (k) {
+        if (normPhone(d[k])) usedMap[normPhone(d[k])] = 1;
+      });
+    });
+    var pool = Object.keys(allPhones()).filter(function (p) { return !usedMap[p]; }).sort();
+    var intro = h('div', { class: 'panel', style: { marginBottom: '11px' } });
+    intro.appendChild(h('h3', { text: '填卡工具 · 未装卡的号码还剩 ' + pool.length + ' 个' }));
+    intro.appendChild(h('div', { class: 'hint', text: '勾选号码 → 选择目标手机和卡槽 → 一键装入。适合一次录入大量号码。' }));
+
+    var sel = {};
+    var devSel = h('select', { style: { minWidth: '120px' } });
+    state.devices.forEach(function (d, i) {
+      devSel.appendChild(h('option', { value: d.id, text: d.name || ('手机' + (i + 1)) }));
+    });
+    var slotSel = h('select', { style: { minWidth: '90px' } });
+    slotSel.appendChild(h('option', { value: 'sim1', text: '卡1' }));
+    slotSel.appendChild(h('option', { value: 'sim2', text: '卡2' }));
+
+    var bar = h('div', { class: 'batch-bar' }, [
+      h('span', { text: '已选 0 个号码' }),
+      devSel, slotSel,
+      h('button', { class: 'btn sm primary', onclick: function () {
+        var target = state.devices.filter(function (d) { return d.id === devSel.value; })[0];
+        var keys = Object.keys(sel).filter(function (k) { return sel[k]; });
+        if (!target) { toast('请选择手机', 'err'); return; }
+        if (!keys.length) { toast('请先勾选号码', 'err'); return; }
+        if (keys.length > 1) { toast('一个卡槽只能装一个号，请只勾一个', 'err'); return; }
+        target[slotSel.value] = keys[0];
+        saveState(); render(); toast('已把 ' + keys[0] + ' 装入 ' + (target.name || '手机') + ' ' + (slotSel.value === 'sim1' ? '卡1' : '卡2'), 'ok');
+      } }, '装入所选卡槽')
+    ]);
+    intro.appendChild(bar);
+    host.appendChild(intro);
+
+    if (!pool.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '所有号码都已装进卡槽' }), '没有待分配的号码了']));
+      return;
+    }
+    var wrap = h('div', { class: 'ptable' });
+    var t = h('table');
+    var th = h('thead');
+    th.appendChild(h('tr', null, ['选', '号码', '号主', '关联店铺数', '涉及平台'].map(function (x) { return h('th', { text: x }); })));
+    t.appendChild(th);
+    var tbody = h('tbody');
+    pool.forEach(function (p) {
+      var groups = phoneShopGroups(p);
+      var shopCount = phoneTotalShops(p);
+      var plats = [];
+      groups.forEach(function (g) { plats.push(g.platform); });
+      var cb = h('input', { type: 'checkbox', class: 'selbox' });
+      cb.addEventListener('change', function () {
+        sel[p] = this.checked;
+        var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+        bar.querySelector('span').textContent = '已选 ' + n + ' 个号码';
+      });
+      tbody.appendChild(h('tr', null, [
+        h('td', null, cb),
+        h('td', { class: 'nw mono', text: p }),
+        h('td', { text: phoneOwner(p) || '—' }),
+        h('td', { class: 'nw', text: shopCount ? (shopCount + ' 家') : '未绑店' }),
+        h('td', null, plats.length ? h('span', { class: 'chip ' + devPlatformClass(plats[0]), text: plats.join('/') }) : h('span', { style: { color: '#8c97a8' }, text: '—' }))
+      ]));
+    });
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    host.appendChild(wrap);
+  }
+
+  /* 容量对照：每个号码挂了多少店，哪个号用得最重 */
+  function drawCap(){
+    var all = allPhones();
+    var rows = [];
+    Object.keys(all).forEach(function (p) {
+      var groups = phoneShopGroups(p);
+      var shopCount = phoneTotalShops(p);
+      var slots = deviceSlotsOf(p).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
+      var plats = groups.map(function (g) { return g.platform + '×' + g.items.length; }).join('  ');
+      rows.push({ p: p, owner: phoneOwner(p), count: shopCount, slots: slots, plats: plats, groups: groups });
+    });
+    rows.sort(function (a, b) { return b.count - a.count; });
+
+    var intro = h('div', { class: 'panel', style: { marginBottom: '11px' } });
+    var heavy = rows.filter(function (r) { return r.count >= 5; }).length;
+    intro.appendChild(h('h3', { text: '号码容量对照 · 共 ' + rows.length + ' 个号码' }));
+    intro.appendChild(h('div', { class: 'hint', text: '按“挂了多少家店”从多到少排序。一个号挂 5 家以上建议留意——平台容易判定关联，也容易收验证码收到手软。当前有 ' + heavy + ' 个号码达到 5 家以上。' }));
+    host.appendChild(intro);
+
+    var wrap = h('div', { class: 'ptable' });
+    var t = h('table');
+    var th = h('thead');
+    th.appendChild(h('tr', null, ['号码', '号主', '挂店数', '平台分布', '装在哪个卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
+    t.appendChild(th);
+    var tbody = h('tbody');
+    rows.forEach(function (r) {
+      var cntCell = h('td', { class: 'nw' }, h('span', {
+        class: r.count >= 5 ? 'health bad' : (r.count ? 'health ok' : 'health warn'),
+        text: r.count ? (r.count + ' 家') : '未绑店'
+      }));
+      tbody.appendChild(h('tr', null, [
+        h('td', { class: 'nw mono', text: r.p }),
+        h('td', { text: r.owner || '—' }),
+        cntCell,
+        h('td', { style: { fontSize: '12px' }, text: r.plats || '—' }),
+        h('td', { class: 'nw' }, r.slots ? h('span', { class: 'slot', text: r.slots }) : h('span', { class: 'health warn', text: '未装卡' })),
+        h('td', { class: 'nw' }, h('button', {
+          class: 'btn sm',
+          onclick: function () { openPhoneMeta(r.p); }
+        }, '备注'))
+      ]));
+    });
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    host.appendChild(wrap);
+  }
+
+  function batchAddPhones(){
+    var num = prompt('要批量新增几台手机？（输入数字，例如 5）', '3');
+    if (!num) return;
+    var n = parseInt(num, 10);
+    if (!n || n < 1 || n > 50) { toast('请输入 1 到 50 之间的数字', 'err'); return; }
+    var start = state.devices.length + 1;
+    for (var i = 0; i < n; i++) {
+      state.devices.push({
+        id: uid(), name: '手机 ' + (start + i), brand: '',
+        sim1: '', sim1Brand: '', sim2: '', sim2Brand: '',
+        owner: '', status: '在用', note: ''
+      });
+    }
+    saveState(); render();
+    toast('已新增 ' + n + ' 台手机，请填写号码', 'ok');
+  }
+
+  function slotBlock(d, slotName, numKey, brandKey){
+    var num = d[numKey];
+    var brand = d[brandKey];
+    var box = h('div', { style: { background: '#f8fafd', border: '1px solid #e2e8f2', borderRadius: '9px', padding: '6px 7px', marginTop: '5px' } });
+    var hd = h('div', { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' } });
+    hd.appendChild(h('span', { class: 'slot-tag', text: slotName }));
+    if (normPhone(num)) {
+      hd.appendChild(h('span', { class: 'mono', text: num, style: { fontSize: '13px', fontWeight: '600' } }));
+      if (brand) hd.appendChild(h('span', { class: 'slot-tag', text: brand }));
+      var total = phoneTotalShops(num);
+      hd.appendChild(h('span', { class: total ? 'health ok' : 'health warn', text: total ? (total + ' 家店') : '未绑店铺' }));
+    } else {
+      hd.appendChild(h('span', { style: { fontSize: '12px', color: '#8c97a8' }, text: '空卡槽' }));
+      hd.appendChild(h('span', { class: 'health warn', text: '未绑店铺' }));
+    }
+    box.appendChild(hd);
+
+    var groups = phoneShopGroups(num);
+    if (groups.length) {
+      var lines = h('div', { style: { marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' } });
+      groups.forEach(function (g) {
+        var row = h('div', { style: { fontSize: '11.5px', display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'baseline' } });
+        row.appendChild(h('span', { class: 'chip ' + devPlatformClass(g.platform), style: { flex: '0 0 auto', fontSize: '10.5px', padding: '0 5px' }, text: g.platform }));
+        row.appendChild(h('span', { style: { color: '#465a7a', minWidth: '0', wordBreak: 'break-all' }, text: g.items.map(function (it) { return it.shop.name; }).join('、') }));
+        lines.appendChild(row);
+      });
+      box.appendChild(lines);
+    } else {
+      box.appendChild(h('div', {
+        style: { fontSize: '11.5px', color: '#8c97a8', marginTop: '4px', cursor: 'pointer', border: '1px dashed #cfd8e6', borderRadius: '7px', padding: '4px 6px', textAlign: 'center' },
+        onclick: function () { openDeviceEditor(d.id); },
+        text: normPhone(num) ? '这个号还没绑定店铺' : '点这里填号码'
+      }));
+    }
+    return box;
+  }
+
+  function drawCards(list){
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有匹配的手机' }), '换个关键词或清空筛选']));
+      return;
+    }
+    var grid = h('div', { class: 'device-grid' });
+    list.forEach(function (d) {
+      var card = h('div', { class: 'device-card' });
+      var head = h('div', { class: 'dname' }, [h('span', { text: d.name || '未命名手机' })]);
+      if (d.brand) head.appendChild(h('span', { class: 'chip gray', text: d.brand }));
+      if (d.status) head.appendChild(h('span', { class: 'chip ' + (d.status === '在用' ? 'pdd' : 'other'), text: d.status }));
+      if (d.owner) head.appendChild(h('span', { class: 'chip tb', text: '归属：' + d.owner }));
+      card.appendChild(head);
+
+      card.appendChild(slotBlock(d, '卡1', 'sim1', 'sim1Brand'));
+      card.appendChild(slotBlock(d, '卡2', 'sim2', 'sim2Brand'));
+
+      if (d.note) card.appendChild(h('div', { class: 'hint', text: d.note }));
+
+      card.appendChild(h('div', { class: 'card-actions' }, [
+        h('button', { class: 'btn sm', onclick: function () { openDeviceEditor(d.id); } }, '编辑'),
+        h('button', { class: 'btn sm', onclick: function () { dupDevice(d); } }, '复制一台'),
+        h('button', { class: 'btn sm ghost-danger', onclick: function () {
+          if (!confirm('确定删除设备「' + (d.name || '未命名') + '」？删除后卡槽分配也会一起清掉。')) return;
+          state.devices = state.devices.filter(function (x) { return x.id !== d.id; });
+          saveState(); render(); toast('已删除设备', 'ok');
+        } }, '删除')
+      ]));
+      grid.appendChild(card);
+    });
+    host.appendChild(grid);
+  }
+
+  function drawTable(list){
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有匹配的手机' }), '换个关键词或清空筛选']));
+      return;
+    }
+    var rows = [];
+    list.forEach(function (d) {
+      [['卡1', 'sim1', 'sim1Brand'], ['卡2', 'sim2', 'sim2Brand']].forEach(function (slot) {
+        var num = d[slot[1]];
+        var groups = phoneShopGroups(num);
+        if (!groups.length) {
+          rows.push({ dev: d, slot: slot[0], brand: d[slot[2]] || '', num: num || '', platform: '', shops: '', roles: [], count: 0 });
+          return;
+        }
+        groups.forEach(function (g) {
+          var roleSet = [];
+          g.items.forEach(function (it) {
+            var isReg = it.roles.indexOf('注册') >= 0;
+            var isWit = it.roles.indexOf('提现') >= 0;
+            var accCount = 0;
+            it.roles.forEach(function (r) { if (r.indexOf('子账号') === 0) accCount++; });
+            if (isReg && isWit) roleSet.push('注册+提现');
+            else if (isReg) roleSet.push('注册号');
+            else if (isWit) roleSet.push('提现号');
+            if (accCount > 0) roleSet.push(accCount > 1 ? ('子账号×' + accCount) : '子账号');
+          });
+          var uniqRoles = [];
+          roleSet.forEach(function (r) { if (uniqRoles.indexOf(r) < 0) uniqRoles.push(r); });
+          rows.push({
+            dev: d, slot: slot[0], brand: d[slot[2]] || '', num: num || '',
+            platform: g.platform,
+            shops: g.items.map(function (it) { return it.shop.name; }).join('、'),
+            roles: uniqRoles,
+            count: g.items.length
+          });
+        });
+      });
+    });
+
+    var wrap = h('div', { class: 'ptable' });
+    var t = h('table');
+    var thead = h('thead');
+    thead.appendChild(h('tr', null, ['手机', '机型', '卡槽', '号码', '运营商', '平台', '店铺', '用途', '数量'].map(function (x) {
+      return h('th', { text: x });
+    })));
+    t.appendChild(thead);
+    var tbody = h('tbody');
+    rows.forEach(function (r) {
+      var roleTd = h('td');
+      if (r.roles && r.roles.length) {
+        r.roles.forEach(function (x) {
+          var cls = 'acc';
+          if (x.indexOf('注册') >= 0) cls = 'reg';
+          else if (x.indexOf('提现') >= 0) cls = 'wit';
+          roleTd.appendChild(h('span', { class: 'role-chip ' + cls, text: x }));
+          roleTd.appendChild(document.createTextNode(' '));
+        });
+      } else {
+        roleTd.appendChild(h('span', { class: 'role-chip none', text: normPhone(r.num) ? '未绑店铺' : '空卡槽' }));
+      }
+
+      tbody.appendChild(h('tr', null, [
+        h('td', { class: 'nw', text: r.dev.name || '—' }),
+        h('td', { class: 'nw', text: r.dev.brand || '—' }),
+        h('td', { class: 'nw' }, h('span', { class: 'sim-label', text: r.slot })),
+        h('td', { class: 'nw mono', text: r.num || '空' }),
+        h('td', { class: 'nw', text: r.brand || '—' }),
+        h('td', { class: 'nw' }, r.platform ? h('span', { class: 'chip ' + devPlatformClass(r.platform), text: r.platform }) : h('span', { style: { color: '#8c97a8' }, text: '—' })),
+        h('td', { text: r.shops || '—' }),
+        roleTd,
+        h('td', { class: 'nw', text: r.count ? String(r.count) : '—' })
+      ]));
+    });
+    t.appendChild(tbody);
+    wrap.appendChild(t);
+    host.appendChild(wrap);
+  }
+
+  function dupDevice(d){
+    var copy = JSON.parse(JSON.stringify(d));
+    copy.id = uid();
+    copy.name = (d.name || '手机') + '-副本';
+    copy.sim1 = '';
+    copy.sim2 = '';
+    state.devices.push(copy);
+    saveState(); render(); toast('已复制一台，请填写新号码', 'ok');
+  }
+
+  draw();
+}
+var devFilter = '';
+var devMode = 'card';
+var devPlat = '';
+
+/* SECTION: view phones */
+function renderPhones(main){
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '号码台账' }),
+    h('p', { text: '按号主分组，号码挂了几家店、装在哪台手机，一屏看清' })
+  ]));
+
+  var phAll = allPhones();
+  var allKeys = Object.keys(phAll);
+  var loaded = allKeys.filter(function (p) { return deviceSlotsOf(p).length; }).length;
+  var heavy = allKeys.filter(function (p) { return phoneTotalShops(p) >= 5; }).length;
+  var noShop = allKeys.filter(function (p) { return phoneTotalShops(p) === 0; }).length;
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['号码总数', allKeys.length, '个'],
+    ['已装卡', loaded, '个'],
+    ['未装卡', allKeys.length - loaded, '个'],
+    ['挂5店以上', heavy, '个'],
+    ['未绑店铺', noShop, '个'],
+    ['号主', (function () {
+      var s = {};
+      allKeys.forEach(function (p) { var o = phoneOwner(p); if (o) s[o] = 1; });
+      return Object.keys(s).length;
+    })(), '人']
+  ].forEach(function (x) {
+    stats.appendChild(h('div', { class: 'mini-stat' }, [
+      h('div', { class: 'mk', text: x[0] }),
+      h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })])
+    ]));
+  });
+  main.appendChild(stats);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '输入号码、姓名或店铺名反查…', value: filters.phoneQ });
+  q.addEventListener('input', function () { filters.phoneQ = this.value; paint(); });
+  tb.appendChild(q);
+
+  var fSel = h('select', { style: { flex: '0 1 130px' } });
+  [['', '全部号码'], ['nocard', '只看未装卡'], ['heavy', '只看挂5店以上'], ['nosh', '只看未绑店铺']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (phoneIssueFilter === x[0]) o.selected = true;
+    fSel.appendChild(o);
+  });
+  fSel.addEventListener('change', function () { phoneIssueFilter = this.value; paint(); });
+  tb.appendChild(fSel);
+
+  var seg = h('div', { class: 'seg' });
+  [['holder', '按号主'], ['count', '按挂店数'], ['flat', '平铺']].forEach(function (m) {
+    seg.appendChild(h('button', { class: phoneGroupMode === m[0] ? 'on' : '', onclick: function () {
+      phoneGroupMode = m[0]; render();
+    } }, m[1]));
+  });
+  tb.appendChild(seg);
+  tb.appendChild(h('button', { class: 'btn', onclick: function () { downloadPhonesCsv(); } }, '导出'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function phoneCard(p){
+    var o = phAll[p];
+    var meta = state.phoneMeta[p] || {};
+    var groups = phoneShopGroups(p);
+    var total = phoneTotalShops(p);
+    var slots = deviceSlotsOf(p);
+    var box = h('div', { class: 'mini-shop' });
+    var hd = h('div', { class: 'ms-hd' });
+    hd.appendChild(h('span', { class: 'ms-nm mono', text: o.raw || p }));
+    hd.appendChild(h('span', { class: total >= 5 ? 'health bad' : (total ? 'health ok' : 'health warn'), text: total ? (total + ' 家') : '未绑店' }));
+    box.appendChild(hd);
+
+    if (groups.length) {
+      var lines = h('div', { style: { marginTop: '3px', display: 'flex', flexDirection: 'column', gap: '1px' } });
+      groups.forEach(function (g) {
+        var row = h('div', { style: { fontSize: '11px', display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'baseline' } });
+        row.appendChild(h('span', { class: 'chip ' + devPlatformClass(g.platform), style: { fontSize: '10px', padding: '0 4px' }, text: g.platform }));
+        row.appendChild(h('span', { style: { color: '#465a7a', wordBreak: 'break-all' }, text: g.items.map(function (it) { return it.shop.name; }).join('、') }));
+        lines.appendChild(row);
+      });
+      box.appendChild(lines);
+    }
+    var tags = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' } });
+    tags.appendChild(h('span', { class: slots.length ? 'slot-tag' : 'health warn', text: slots.length ? slots.map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ') : '未装卡' }));
+    if (meta.note) tags.appendChild(h('span', { class: 'chip gray', style: { fontSize: '10px' }, text: meta.note }));
+    box.appendChild(tags);
+
+    box.appendChild(h('div', { class: 'ms-act' }, [
+      h('button', { class: 'btn sm', onclick: function () { openPhoneMeta(p); } }, '备注')
+    ]));
+    return box;
+  }
+
+  function paint(){
+    host.textContent = '';
+    var k = (filters.phoneQ || '').trim().toLowerCase();
+    var keys = allKeys.filter(function (p) {
+      var o = phAll[p];
+      if (phoneIssueFilter === 'nocard' && deviceSlotsOf(p).length) return false;
+      if (phoneIssueFilter === 'heavy' && phoneTotalShops(p) < 5) return false;
+      if (phoneIssueFilter === 'nosh' && phoneTotalShops(p) > 0) return false;
+      if (!k) return true;
+      var hay = p + ' ' + (phoneOwner(p) || '');
+      o.shops.forEach(function (s) { hay += ' ' + s.name + ' ' + s.platform + ' ' + (s.entityName || ''); });
+      o.accounts.forEach(function (x) { hay += ' ' + x.shop.name + ' ' + x.acc.name + ' ' + (x.acc.holder || ''); });
+      return hay.toLowerCase().indexOf(k) >= 0;
+    });
+
+    if (!keys.length) {
+      host.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有匹配的号码' }), '换个号码或名字试试']));
+      return;
+    }
+
+    if (phoneGroupMode === 'flat') {
+      keys.sort(function (a, b) { return phoneTotalShops(b) - phoneTotalShops(a); });
+      var grid = h('div', { class: 'grp-body', style: { padding: '11px', background: '#fff', border: '1px solid var(--line)', borderRadius: '11px' } });
+      keys.forEach(function (p) { grid.appendChild(phoneCard(p)); });
+      host.appendChild(grid);
+      return;
+    }
+
+    var groups = {};
+    keys.forEach(function (p) {
+      var key;
+      if (phoneGroupMode === 'holder') {
+        var ow = phoneOwner(p);
+        key = ow || '未登记号主';
+      } else {
+        var t = phoneTotalShops(p);
+        key = t >= 5 ? '重号：挂 5 家以上（' + t + '起）' : (t >= 3 ? '中等：挂 3-4 家' : (t >= 1 ? '轻度：挂 1-2 家' : '未绑店铺'));
+      }
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(p);
+    });
+    var order = Object.keys(groups);
+    if (phoneGroupMode === 'count') {
+      order.sort(function (a, b) { return groups[b][0] ? phoneTotalShops(groups[b][0]) - phoneTotalShops(groups[a][0]) : 0; });
+    } else {
+      order.sort(function (a, b) {
+        if (a === '未登记号主') return 1;
+        if (b === '未登记号主') return -1;
+        return groups[b].length - groups[a].length;
+      });
+    }
+
+    order.forEach(function (gk) {
+      var arr = groups[gk];
+      var noCardCnt = arr.filter(function (p) { return !deviceSlotsOf(p).length; }).length;
+      var gkey = phoneGroupMode + '|' + gk;
+      var open = phoneGroupOpen[gkey] !== false;
+      var grp = h('div', { class: 'grp' });
+      grp.appendChild(h('div', { class: 'grp-hd', onclick: function () {
+        phoneGroupOpen[gkey] = !(phoneGroupOpen[gkey] !== false);
+        render();
+      } }, [
+        h('div', { class: 'grp-title', text: gk }),
+        h('div', { class: 'grp-meta' }, [
+          h('span', { class: 'chip', text: arr.length + ' 个号码' }),
+          noCardCnt ? h('span', { class: 'health warn', text: noCardCnt + ' 个未装卡' }) : h('span', { class: 'health ok', text: '均已装卡' }),
+          h('span', { style: { color: '#8c97a8', fontSize: '12px' }, text: open ? '收起 ▴' : '展开 ▾' })
+        ])
+      ]));
+      if (open) {
+        var body = h('div', { class: 'grp-body' });
+        arr.sort(function (a, b) { return phoneTotalShops(b) - phoneTotalShops(a); });
+        arr.forEach(function (p) { body.appendChild(phoneCard(p)); });
+        grp.appendChild(body);
+      }
+      host.appendChild(grp);
+    });
+  }
+  paint();
+}
+
+var phoneGroupMode = 'holder';
+var phoneIssueFilter = '';
+var phoneGroupOpen = {};
+
+/* SECTION: view backup */
+function renderBackup(main){
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '导出与备份' }),
+    h('p', { text: '数据实时保存在钉钉云端，这里可以导出表格或做离线备份' })
+  ]));
+
+  /* 云端状态 */
+  var sPanel = h('div', { class: 'panel', style: { marginBottom: '10px' } });
+  sPanel.appendChild(h('h3', { text: '云端同步状态' }));
+  var sRow = h('div', { style: { display: 'flex', gap: '9px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '9px' } }, [
+    h('span', { class: cloudOn ? 'health ok' : 'health bad', text: cloudOn ? '已连接' : '未连接' }),
+    h('span', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: cloudOn ? ('最后同步 ' + (lastSync || '—')) : '云端暂时连不上，检查网络后刷新页面' }),
+    h('span', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: '· 共 ' + state.shops.length + ' 家店 / ' + allAccountRows().length + ' 个子账号 / ' + state.devices.length + ' 台手机' })
+  ]);
+  sPanel.appendChild(sRow);
+  var r0 = h('div', { class: 'btn-row' });
+  r0.appendChild(h('button', { class: 'btn primary', onclick: function () { exportExcelFull(); } }, '导出全套 Excel（五张表）'));
+  r0.appendChild(h('button', { class: 'btn', onclick: function () {
+    pullCloud().then(function (ok) { render(); toast(ok ? '已从云端刷新' : '连不上服务', ok ? 'ok' : 'err'); });
+  } }, '立即从云端刷新'));
+  r0.appendChild(h('button', { class: 'btn', onclick: function () {
+    pushCloud().then(function (ok) { toast(ok ? '已上传到云端' : '上传失败', ok ? 'ok' : 'err'); });
+  } }, '立即上传'));
+  sPanel.appendChild(r0);
+  main.appendChild(sPanel);
+
+  var grid = h('div', { class: 'bk-grid' });
+
+  /* 1 其他格式导出 */
+  var c1 = h('div', { class: 'bk-card' }, [
+    h('h3', { text: '其他导出格式' }),
+    h('p', { text: '按需选择，CSV 可直接用 Excel / WPS 打开。' })
+  ]);
+  var r1 = h('div', { class: 'btn-row' });
+  r1.appendChild(h('button', { class: 'btn', onclick: function () { exportShopsCsv(); } }, '店铺+子账号 CSV'));
+  r1.appendChild(h('button', { class: 'btn', onclick: function () { downloadPhonesCsv(); } }, '号码台账 CSV'));
+  r1.appendChild(h('button', { class: 'btn', onclick: function () { exportDevicesCsv(); } }, '设备卡槽 CSV'));
+  r1.appendChild(h('button', { class: 'btn', onclick: copyTableText }, '复制表格文本'));
+  c1.appendChild(r1);
+  c1.appendChild(h('div', { class: 'hint', style: { marginTop: '8px' }, text: '「复制表格文本」适合发微信或直接粘到 Excel，手机上也好用。' }));
+  grid.appendChild(c1);
+
+  /* 2 备份文件 */
+  var c2 = h('div', { class: 'bk-card' }, [
+    h('h3', { text: '备份文件（存网盘用）' }),
+    h('p', { text: '导出一个 JSON 文件，丢进夸克网盘 / 微信文件传输助手，换电脑或手机时再导入即可，等于手动云备份。' })
+  ]);
+  var r2 = h('div', { class: 'btn-row' });
+  r2.appendChild(h('button', { class: 'btn primary', onclick: exportJson }, '导出备份文件'));
+  var fileInput = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
+  fileInput.addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (f) importJsonFile(f);
+    this.value = '';
+  });
+  r2.appendChild(h('button', { class: 'btn', onclick: function () { fileInput.click(); } }, '从文件恢复'));
+  r2.appendChild(fileInput);
+  c2.appendChild(r2);
+  c2.appendChild(h('div', { class: 'hint', text: '恢复会覆盖当前数据，导入前建议先导一份备份。' }));
+  grid.appendChild(c2);
+
+  /* 3 同步码 */
+  var c3 = h('div', { class: 'bk-card' }, [
+    h('h3', { text: '同步码（手机↔电脑）' }),
+    h('p', { text: '生成一串文字，发到微信「文件传输助手」，在另一台设备粘进来恢复，适合临时同步。' })
+  ]);
+  var codeBox = h('textarea', { class: 'code-box', placeholder: '点下面按钮生成同步码，或把收到的同步码粘到这里再点「应用同步码」', spellcheck: 'false' });
+  var r3 = h('div', { class: 'btn-row' });
+  r3.appendChild(h('button', { class: 'btn primary', onclick: function () {
+    codeBox.value = makeSyncCode();
+    try {
+      codeBox.select();
+      document.execCommand('copy');
+      toast('同步码已生成并复制', 'ok');
+    } catch (e) {
+      toast('同步码已生成，请手动复制', 'ok');
+    }
+  } }, '生成并复制'));
+  r3.appendChild(h('button', { class: 'btn', onclick: function () { applySyncCode(codeBox.value); } }, '应用同步码'));
+  c3.appendChild(codeBox);
+  c3.appendChild(r3);
+  grid.appendChild(c3);
+
+  /* 4 说明 + 重置 */
+  var c4 = h('div', { class: 'bk-card' }, [
+    h('h3', { text: '自动云同步是怎么走的' }),
+    h('p', { text: '数据存在云端：你在这里改一下，约 0.3 秒写回云端；别的设备改了，这里 15 秒内自动刷新，不用手动点。' }),
+    h('p', { text: '只有网络或云端访问异常时才会退回本地缓存，右上角会显示「未连云端」，连上网刷新页面即可恢复。' })
+  ]);
+  var r4 = h('div', { class: 'btn-row' });
+  r4.appendChild(h('button', {
+    class: 'btn ghost-danger',
+    onclick: function () {
+      if (!confirm('确定恢复成初始内置数据？你后来新增/修改的店铺、子账号、设备都会被清掉（建议先导出备份）。')) return;
+      state = seedState();
+      saveState();
+      render();
+      toast('已恢复初始数据', 'ok');
+    }
+  }, '恢复初始数据'));
+  r4.appendChild(h('button', {
+    class: 'btn',
+    onclick: function () {
+      toast('数据以钉钉云端表格为准，本机浏览器只存一份缓存');
+    }
+  }, '存储说明'));
+  c4.appendChild(r4);
+  grid.appendChild(c4);
+
+  /* 5 手机 / 其他电脑访问 */
+  var c5 = h('div', { class: 'bk-card' }, [
+    h('h3', { text: '这个链接能用在哪些设备' }),
+    h('p', { text: '这是云端地址：任何电脑、手机，有网就能打开，改完自动同步，不需要装任何东西。' })
+  ]);
+  var urlBox = h('div', {
+    class: 'mono',
+    style: {
+      fontSize: '12.5px', padding: '8px 10px', background: '#f5f8fd',
+      border: '1px solid var(--line)', borderRadius: '9px', marginBottom: '8px',
+      wordBreak: 'break-all'
+    },
+    text: '正在获取局域网地址…'
+  });
+  var r5 = h('div', { class: 'btn-row' });
+  r5.appendChild(h('button', {
+    class: 'btn',
+    onclick: function () {
+      copyText(urlBox.textContent).then(function () {
+        toast('地址已复制，发到手机上打开', 'ok');
+      }).catch(function () {
+        toast('复制失败，请手动记下地址', 'err');
+      });
+    }
+  }, '复制地址'));
+  c5.appendChild(urlBox);
+  c5.appendChild(r5);
+  c5.appendChild(h('div', { class: 'hint', text: '第一次打开会要你粘贴一次令牌，之后这台设备就记住了；链接别发到公开群或陌生人。' }));
+  grid.appendChild(c5);
+  fetch(API_BASE + '/api/net', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      urlBox.textContent = (j && j.ok && j.url) ? j.url
+        : '127.0.0.1:8765 只能本机用，请确认电脑已联网后重开管理台';
+    })
+    .catch(function () {
+      urlBox.textContent = '服务未启动，先双击桌面「店铺管理台」';
+    });
+
+  main.appendChild(grid);
+}
+
+/* SECTION: modal core */
+function closeModal(){
+  var root = document.getElementById('modalRoot');
+  root.textContent = '';
+  document.body.style.overflow = '';
+}
+function openModal(title, bodyEl, footEl){
+  var root = document.getElementById('modalRoot');
+  root.textContent = '';
+  var dlg = h('div', { class: 'modal' }, [
+    h('div', { class: 'modal-head' }, [
+      h('h3', { text: title }),
+      h('button', { class: 'close-x', onclick: closeModal, 'aria-label': '关闭' }, '×')
+    ]),
+    h('div', { class: 'modal-body' }, bodyEl),
+    h('div', { class: 'modal-foot' }, footEl)
+  ]);
+  var ov = h('div', {
+    class: 'overlay',
+    onclick: function (e) { if (e.target === ov) closeModal(); }
+  }, dlg);
+  root.appendChild(ov);
+  document.body.style.overflow = 'hidden';
+}
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+/* SECTION: shop editor */
+function field(label, input){
+  return h('div', { class: 'field' }, [h('label', { text: label }), input]);
+}
+function textInput(value, placeholder, onInput){
+  var i = h('input', { type: 'text', value: value || '', placeholder: placeholder || '' });
+  if (onInput) i.addEventListener('input', function () { onInput(this.value); });
+  return i;
+}
+function openShopEditor(shopId){
+  var isNew = !shopId;
+  var src = isNew ? null : getShop(shopId);
+  var draft = src ? JSON.parse(JSON.stringify(src)) : {
+    id: uid(), platform: '拼多多', name: '', entity: '', entityName: '', merchantId: '',
+    idNo: '', regPhone: '', email: '', bankCard: '', withdrawPhone: '', alipay: '',
+    workstation: '', note: '', accounts: [],
+    opStatus: '正常经营', category: '', openDate: '', deposit: '', rating: '',
+    serviceProvider: '', taxType: ''
+  };
+
+  var body = h('div');
+  var grid = h('div', { class: 'form-grid' });
+
+  var platSel = h('select');
+  ['拼多多', '淘宝', '天猫', '京东', '京喜', '惊喜自营', '抖店', '快手', '1688', '淘工厂', '小红书', '视频号', '其他'].forEach(function (p) {
+    var o = h('option', { value: p, text: p });
+    if (draft.platform === p) o.selected = true;
+    platSel.appendChild(o);
+  });
+  platSel.addEventListener('change', function () { draft.platform = this.value; });
+
+  grid.appendChild(field('平台', platSel));
+  grid.appendChild(field('店铺名称 *', textInput(draft.name, '例如 嘉利特', function (v) { draft.name = v; })));
+
+  var entList = h('datalist', { id: 'entList' });
+  entities().forEach(function (e) { entList.appendChild(h('option', { value: e.name })); });
+  var entInput = textInput(draft.entityName || '', '选已有主体或直接输新主体', function (v) {
+    draft.entityName = v;
+    var hit = entities().filter(function (e) { return e.name === v; })[0];
+    if (hit) { draft.entity = hit.key; if (!draft.idNo) draft.idNo = hit.idNo; }
+  });
+  entInput.setAttribute('list', 'entList');
+  var entWrap = field('主体', entInput);
+  entWrap.appendChild(entList);
+  grid.appendChild(entWrap);
+
+  grid.appendChild(field('证件号 / 统一社会信用代码', textInput(draft.idNo, '身份证号或营业执照号', function (v) { draft.idNo = v; })));
+  grid.appendChild(field('商家ID', textInput(draft.merchantId, '选填', function (v) { draft.merchantId = v; })));
+  grid.appendChild(field('店铺注册手机号', textInput(draft.regPhone, '接收验证码的号码', function (v) { draft.regPhone = v; })));
+  grid.appendChild(field('提现手机号', textInput(draft.withdrawPhone, '选填', function (v) { draft.withdrawPhone = v; })));
+  grid.appendChild(field('注册邮箱', textInput(draft.email, '选填', function (v) { draft.email = v; })));
+  grid.appendChild(field('绑定支付宝', textInput(draft.alipay, '选填', function (v) { draft.alipay = v; })));
+  var bankF = field('绑定银行卡', textInput(draft.bankCard, '卡号 + 开户行', function (v) { draft.bankCard = v; }));
+  bankF.classList.add('full');
+  grid.appendChild(bankF);
+  grid.appendChild(field('登录工位 / 备注位', textInput(draft.workstation, '例如 工位3、客服小张', function (v) { draft.workstation = v; })));
+
+  /* 运营管理 */
+  var opSel = h('select');
+  ['正常经营', '筹备中', '暂停营业', '被封禁', '已关店', '转让中'].forEach(function (x) {
+    var o = h('option', { value: x, text: x });
+    if ((draft.opStatus || '正常经营') === x) o.selected = true;
+    opSel.appendChild(o);
+  });
+  opSel.addEventListener('change', function () { draft.opStatus = this.value; });
+
+  grid.appendChild(field('运营状态', opSel));
+  grid.appendChild(field('主营类目', textInput(draft.category, '例如 数码配件、小家电', function (v) { draft.category = v; })));
+  grid.appendChild(field('开店时间', textInput(draft.openDate, '例如 2024-03', function (v) { draft.openDate = v; })));
+  grid.appendChild(field('保证金', textInput(draft.deposit, '例如 2000', function (v) { draft.deposit = v; })));
+  grid.appendChild(field('店铺评分', textInput(draft.rating, '例如 4.8', function (v) { draft.rating = v; })));
+  grid.appendChild(field('服务商 / 代运营', textInput(draft.serviceProvider, '选填', function (v) { draft.serviceProvider = v; })));
+  grid.appendChild(field('纳税类型', textInput(draft.taxType, '例如 小规模、一般纳税人', function (v) { draft.taxType = v; })));
+
+  body.appendChild(grid);
+
+  var accHead = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0 8px' } }, [
+    h('div', { style: { fontSize: '13px', fontWeight: '700', flex: '1' }, text: '子账号' }),
+    h('button', { class: 'btn sm', onclick: function () {
+      draft.accounts.push({ id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '' });
+      paintAcc();
+    } }, '+ 添加子账号')
+  ]);
+  body.appendChild(accHead);
+
+  var accBox = h('div');
+  body.appendChild(accBox);
+
+  function paintAcc(){
+    accBox.textContent = '';
+    if (!draft.accounts.length) {
+      accBox.appendChild(h('div', { class: 'hint', text: '还没有子账号，点「+ 添加子账号」加一个。' }));
+      return;
+    }
+    draft.accounts.forEach(function (a, idx) {
+      var mini = h('div', { class: 'mini-grid' });
+      mini.appendChild(field('子账号名称', textInput(a.name, '例如 嘉利特客服1', function (v) { a.name = v; })));
+      mini.appendChild(field('子账号手机号', textInput(a.phone, '登录用号码', function (v) { a.phone = v; })));
+      mini.appendChild(field('号码拥有者', textInput(a.holder, '谁的名下', function (v) { a.holder = v; })));
+      mini.appendChild(field('实名信息', textInput(a.realName, '实名认证人', function (v) { a.realName = v; })));
+      mini.appendChild(field('邮箱', textInput(a.email, '选填', function (v) { a.email = v; })));
+      var block = h('div', { class: 'acc-block' }, [
+        h('div', { class: 'top' }, [
+          h('span', { class: 'idx', text: '子账号 ' + (idx + 1) }),
+          h('button', {
+            class: 'btn sm ghost-danger',
+            onclick: function () {
+              draft.accounts.splice(idx, 1);
+              paintAcc();
+            }
+          }, '删掉')
+        ]),
+        mini
+      ]);
+      accBox.appendChild(block);
+    });
+  }
+  paintAcc();
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!draft.name.trim()) { toast('店铺名称不能为空', 'err'); return; }
+      if (isNew) state.shops.push(draft);
+      else {
+        for (var i = 0; i < state.shops.length; i++) {
+          if (state.shops[i].id === draft.id) { state.shops[i] = draft; break; }
+        }
+      }
+      saveState();
+      closeModal();
+      render();
+      toast(isNew ? '已新增店铺' : '已保存修改', 'ok');
+    } }, isNew ? '新增店铺' : '保存')
+  ]);
+  openModal(isNew ? '新增店铺' : '编辑店铺 · ' + (draft.name || ''), body, foot);
+}
+
+/* SECTION: account editor */
+function openAccountEditor(shopId, accId){
+  var shop = getShop(shopId);
+  if (!shop) return;
+  var existing = null;
+  if (accId) {
+    existing = (shop.accounts || []).filter(function (a) { return a.id === accId; })[0];
+  }
+  var draft = existing ? JSON.parse(JSON.stringify(existing))
+    : { id: uid(), name: '', phone: '', holder: '', email: '', realName: '', note: '' };
+
+  var grid = h('div', { class: 'form-grid' });
+  grid.appendChild(field('子账号名称', textInput(draft.name, '例如 嘉利特客服2', function (v) { draft.name = v; })));
+  grid.appendChild(field('子账号手机号', textInput(draft.phone, '登录用号码', function (v) { draft.phone = v; })));
+  grid.appendChild(field('号码拥有者', textInput(draft.holder, '谁的名下', function (v) { draft.holder = v; })));
+  grid.appendChild(field('实名信息', textInput(draft.realName, '实名人', function (v) { draft.realName = v; })));
+  grid.appendChild(field('邮箱', textInput(draft.email, '选填', function (v) { draft.email = v; })));
+  grid.appendChild(field('备注', textInput(draft.note, '选填', function (v) { draft.note = v; })));
+
+  var body = h('div', [
+    h('div', { class: 'hint', style: { marginTop: '0', marginBottom: '10px' }, text: '所属店铺：' + shop.platform + ' · ' + shop.name }),
+    grid
+  ]);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    accId ? h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('确定删除子账号「' + (draft.name || '未命名') + '」？')) return;
+      shop.accounts = shop.accounts.filter(function (a) { return a.id !== accId; });
+      saveState(); closeModal(); render(); toast('已删除子账号', 'ok');
+    } }, '删除') : null,
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!draft.name.trim()) { toast('子账号名称不能为空', 'err'); return; }
+      if (!shop.accounts) shop.accounts = [];
+      if (accId) {
+        for (var i = 0; i < shop.accounts.length; i++) {
+          if (shop.accounts[i].id === accId) { shop.accounts[i] = draft; break; }
+        }
+      } else shop.accounts.push(draft);
+      saveState(); closeModal(); render(); toast(accId ? '已保存子账号' : '已新增子账号', 'ok');
+    } }, '保存')
+  ]);
+  openModal(accId ? '编辑子账号' : '新增子账号 · ' + shop.name, body, foot);
+}
+
+/* SECTION: device editor */
+function openDeviceEditor(devId){
+  var existing = devId ? state.devices.filter(function (d) { return d.id === devId; })[0] : null;
+  var draft = existing ? JSON.parse(JSON.stringify(existing))
+    : { id: uid(), name: '', brand: '', sim1: '', sim1Brand: '', sim2: '', sim2Brand: '', owner: '', status: '在用', note: '' };
+
+  var ph = allPhones();
+  var phoneList = Object.keys(ph).sort();
+  var BRANDS = ['移动', '联通', '电信', '广电', '虚拟运营商', '未选'];
+
+  function brandSelect(key){
+    var s = h('select');
+    BRANDS.forEach(function (b) {
+      var val = (b === '未选') ? '' : b;
+      var o = h('option', { value: val, text: b });
+      if ((draft[key] || '') === val) o.selected = true;
+      s.appendChild(o);
+    });
+    s.addEventListener('change', function () { draft[key] = this.value; });
+    return s;
+  }
+
+  function simBlock(title, numKey, brandKey){
+    var inp = h('input', { type: 'tel', inputmode: 'numeric', value: draft[numKey] || '', placeholder: '输入 11 位手机号，或从下拉里选', autocomplete: 'off' });
+    inp.setAttribute('list', 'devph_' + numKey);
+    inp.addEventListener('input', function () { draft[numKey] = this.value; refreshHint(); });
+
+    var dl = h('datalist', { id: 'devph_' + numKey });
+    phoneList.forEach(function (p) {
+      var o = h('option', { value: p });
+      o.setAttribute('label', (phoneOwner(p) || '未登记') + ' · 关联 ' + (ph[p].shops.length + ph[p].accounts.length) + ' 个店铺账号');
+      dl.appendChild(o);
+    });
+
+    var hint = h('div', { class: 'hint', style: { marginTop: '5px', fontSize: '11.5px' } });
+
+    function refreshHint(){
+      var k = normPhone(draft[numKey]);
+      if (!k) { hint.textContent = '这个卡槽还空着'; return; }
+      var idx = ph[k];
+      if (!idx) { hint.textContent = '这个号还没绑定任何店铺'; return; }
+      var names = [];
+      idx.shops.forEach(function (s) { names.push(s.name + '(注册)'); });
+      idx.accounts.forEach(function (x) { names.push(x.shop.name + '·' + x.acc.name); });
+      hint.textContent = '已绑定 ' + names.length + ' 个：' + names.join('、');
+    }
+
+    var block = h('div', { style: { background: '#f8fafd', border: '1px solid #e2e8f2', borderRadius: '11px', padding: '11px', marginBottom: '10px' } }, [
+      h('div', { style: { fontSize: '12.5px', fontWeight: '700', color: '#465a7a', marginBottom: '7px' }, text: title }),
+      h('div', { class: 'form-grid' }, [
+        field('号码', inp),
+        field('运营商', brandSelect(brandKey))
+      ]),
+      dl,
+      hint
+    ]);
+    setTimeout(refreshHint, 0);
+    return block;
+  }
+
+  var statusSel = h('select');
+  ['在用', '备用', '维修', '停用'].forEach(function (s) {
+    var o = h('option', { value: s, text: s });
+    if ((draft.status || '在用') === s) o.selected = true;
+    statusSel.appendChild(o);
+  });
+  statusSel.addEventListener('change', function () { draft.status = this.value; });
+
+  var body = h('div', [
+    h('div', { class: 'form-grid' }, [
+      field('手机名称 *', textInput(draft.name, '例如 手机A / 客服小张的机子', function (v) { draft.name = v; })),
+      field('机型型号', textInput(draft.brand, '例如 Redmi Note 12、iPhone 13', function (v) { draft.brand = v; }))
+    ]),
+    simBlock('卡槽 1', 'sim1', 'sim1Brand'),
+    simBlock('卡槽 2', 'sim2', 'sim2Brand'),
+    h('div', { class: 'form-grid' }, [
+      field('归属人 / 使用人', textInput(draft.owner, '这台机子谁在用', function (v) { draft.owner = v; })),
+      field('状态', statusSel)
+    ]),
+    field('备注', textInput(draft.note, '例如 放工位2、只用来收验证码', function (v) { draft.note = v; })),
+    h('div', { class: 'hint', text: '号码填好后，这台手机能登哪些店会自动算出来，不用另外填。' })
+  ]);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    devId ? h('button', { class: 'btn ghost-danger', onclick: function () {
+      if (!confirm('确定删除手机「' + (draft.name || '未命名') + '」？')) return;
+      state.devices = state.devices.filter(function (x) { return x.id !== devId; });
+      saveState(); closeModal(); render(); toast('已删除手机', 'ok');
+    } }, '删除') : null,
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      if (!draft.name.trim()) { toast('手机名称不能为空', 'err'); return; }
+      draft.sim1 = String(draft.sim1 || '').trim();
+      draft.sim2 = String(draft.sim2 || '').trim();
+      if (devId) {
+        for (var i = 0; i < state.devices.length; i++) {
+          if (state.devices[i].id === devId) { state.devices[i] = draft; break; }
+        }
+      } else state.devices.push(draft);
+      saveState(); closeModal(); render(); toast(devId ? '已保存手机' : '已新增手机', 'ok');
+    } }, '保存')
+  ]);
+  openModal(devId ? '编辑手机' : '新增手机', body, foot);
+}
+
+/* SECTION: phone meta editor */
+function openPhoneMeta(phone){
+  var p = normPhone(phone);
+  var meta = state.phoneMeta[p] || { owner: '', note: '' };
+  var draft = { owner: meta.owner || '', note: meta.note || '' };
+  var idx = allPhones()[p];
+  var info = h('div', { class: 'hint', style: { marginTop: '0', marginBottom: '10px' } });
+  if (idx) {
+    var lines = [];
+    if (idx.shops.length) lines.push('注册店：' + idx.shops.map(function (s) { return s.name; }).join('、'));
+    if (idx.accounts.length) lines.push('子账号：' + idx.accounts.map(function (x) { return x.shop.name + '·' + x.acc.name; }).join('、'));
+    var slots = deviceSlotsOf(p).map(function (x) { return x.dev.name + '·' + x.slot; });
+    if (slots.length) lines.push('所在卡槽：' + slots.join(' / '));
+    info.textContent = p + ' ｜ ' + (lines.join(' ｜ ') || '暂无关联');
+  }
+
+  var body = h('div', [
+    info,
+    field('号主姓名', textInput(draft.owner, '例如 张祎', function (v) { draft.owner = v; })),
+    field('备注', textInput(draft.note, '例如 2026年3月新办卡', function (v) { draft.note = v; }))
+  ]);
+
+  var foot = h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'flex-end' } }, [
+    h('button', { class: 'btn', onclick: closeModal }, '取消'),
+    h('button', { class: 'btn primary', onclick: function () {
+      state.phoneMeta[p] = { owner: draft.owner, note: draft.note };
+      saveState(); closeModal(); render(); toast('已保存号码信息', 'ok');
+    } }, '保存')
+  ]);
+  openModal('号码备注 · ' + p, body, foot);
+}
+
+/* SECTION: delete shop */
+function confirmDeleteShop(s){
+  if (!confirm('确定删除店铺「' + (s.name || '未命名') + '」？它的 ' + ((s.accounts || []).length) + ' 个子账号会一起删掉。')) return;
+  state.shops = state.shops.filter(function (x) { return x.id !== s.id; });
+  saveState(); render(); toast('已删除店铺', 'ok');
+}
+
+/* SECTION: export helpers */
+function csvCell(v){
+  var s = (v === null || v === undefined) ? '' : String(v);
+  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function download(filename, content, mime){
+  var blob = new Blob([content], { type: mime });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+function flatRows(){
+  var rows = [];
+  state.shops.forEach(function (s) {
+    var devTxt = shopDevices(s).map(function (x) { return x.dev.name + '·' + x.slot; }).join(' / ');
+    if (!(s.accounts || []).length) {
+      rows.push([s.entityName || '', s.platform, s.name, s.merchantId, s.idNo, s.regPhone, s.email,
+        s.bankCard, s.withdrawPhone, s.alipay, s.workstation, '', '', '', '', '', devTxt]);
+    } else {
+      s.accounts.forEach(function (a) {
+        var accDev = deviceSlotsOf(a.phone).map(function (x) { return x.dev.name + '·' + x.slot; }).join(' / ');
+        rows.push([s.entityName || '', s.platform, s.name, s.merchantId, s.idNo, s.regPhone, s.email,
+          s.bankCard, s.withdrawPhone, s.alipay, s.workstation,
+          a.name, a.phone, a.holder, a.realName, a.email, accDev || devTxt]);
+      });
+    }
+  });
+  return rows;
+}
+var HEAD = ['主体', '平台', '店铺名称', '商家ID', '证件号', '店铺注册手机号', '注册邮箱', '绑定银行卡',
+  '提现手机号', '绑定支付宝', '登录工位', '子账号名称', '子账号手机号', '号码拥有者', '子账号实名', '子账号邮箱', '所在卡槽'];
+
+function exportShopsCsv(){
+  var lines = [HEAD.map(csvCell).join(',')];
+  flatRows().forEach(function (r) { lines.push(r.map(csvCell).join(',')); });
+  download('店铺与子账号明细-' + stamp() + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('已导出店铺明细 CSV', 'ok');
+}
+function exportPhonesCsv(){
+  var ph = allPhones();
+  var head = ['号码', '号主', '注册店铺', '子账号', '所在卡槽', '备注'];
+  var lines = [head.map(csvCell).join(',')];
+  Object.keys(ph).forEach(function (p) {
+    var o = ph[p];
+    var meta = state.phoneMeta[p] || {};
+    lines.push([
+      o.raw || p,
+      meta.owner || phoneOwner(p) || '',
+      o.shops.map(function (s) { return s.name; }).join('、'),
+      o.accounts.map(function (x) { return x.shop.name + '·' + x.acc.name; }).join('、'),
+      deviceSlotsOf(p).map(function (x) { return x.dev.name + '·' + x.slot; }).join(' / '),
+      meta.note || ''
+    ].map(csvCell).join(','));
+  });
+  download('号码台账-' + stamp() + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('已导出号码台账 CSV', 'ok');
+}
+function exportDevicesCsv(){
+  var head = ['手机名称', '机型', '卡槽1', '卡槽2', '卡槽1可登录', '卡槽2可登录', '备注'];
+  var lines = [head.map(csvCell).join(',')];
+  state.devices.forEach(function (d) {
+    function shopsOf(num){
+      var idx = allPhones()[normPhone(num)];
+      if (!idx) return '';
+      var names = [];
+      idx.shops.forEach(function (s) { names.push(s.name + '(注册)'); });
+      idx.accounts.forEach(function (x) { names.push(x.shop.name + '·' + x.acc.name); });
+      return names.join('、');
+    }
+    lines.push([d.name, d.brand, d.sim1, d.sim2, shopsOf(d.sim1), shopsOf(d.sim2), d.note].map(csvCell).join(','));
+  });
+  download('设备卡槽-' + stamp() + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  toast('已导出设备卡槽 CSV', 'ok');
+}
+function escHtml(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function exportExcel(){
+  var rows = flatRows();
+  var parts = [];
+  parts.push('<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8">');
+  parts.push('<style>td{mso-number-format:"\\@";font-family:"Microsoft YaHei";font-size:11pt;}');
+  parts.push('th{background:#eef2f8;font-weight:bold;border:1px solid #cfd8e6;}');
+  parts.push('td{border:1px solid #dde4ef;}</style></head><body>');
+  parts.push('<table border="1"><thead><tr>');
+  HEAD.forEach(function (t) { parts.push('<th>' + escHtml(t) + '</th>'); });
+  parts.push('</tr></thead><tbody>');
+  rows.forEach(function (r) {
+    parts.push('<tr>');
+    r.forEach(function (c) { parts.push('<td>' + escHtml(c) + '</td>'); });
+    parts.push('</tr>');
+  });
+  parts.push('</tbody></table></body></html>');
+  download('店铺与子账号明细-' + stamp() + '.xls', '\uFEFF' + parts.join(''), 'application/vnd.ms-excel;charset=utf-8');
+  toast('已导出 Excel，可直接双击打开', 'ok');
+}
+function copyTableText(){
+  var rows = [HEAD].concat(flatRows());
+  var txt = rows.map(function (r) { return r.join('\t'); }).join('\n');
+  copyText(txt).then(function () {
+    toast('已复制 ' + flatRows().length + ' 行，可直接粘到 Excel', 'ok');
+  }).catch(function () {
+    toast('复制失败，请改用导出 CSV', 'err');
+  });
+}
+function copyText(txt){
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(txt);
+  }
+  return new Promise(function (resolve, reject) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error('copy failed'));
+    } catch (e) { reject(e); }
+  });
+}
+
+/* SECTION: backup / restore */
+function exportJson(){
+  var payload = { app: '店铺与子账号管理台', version: 1, exportedAt: todayText(), data: state };
+  download('店铺管理备份-' + stamp() + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+  toast('备份文件已导出', 'ok');
+}
+function normalizeImported(obj){
+  if (!obj) return null;
+  var data = obj.data ? obj.data : obj;
+  if (!data || !Array.isArray(data.shops)) return null;
+  if (!Array.isArray(data.devices)) data.devices = [];
+  if (!data.phoneMeta || typeof data.phoneMeta !== 'object') data.phoneMeta = {};
+  data.shops.forEach(function (s) {
+    if (!s.id) s.id = uid();
+    if (!Array.isArray(s.accounts)) s.accounts = [];
+    s.accounts.forEach(function (a) { if (!a.id) a.id = uid(); });
+  });
+  data.devices.forEach(function (d) { if (!d.id) d.id = uid(); });
+  return data;
+}
+function importJsonFile(file){
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var obj = JSON.parse(String(reader.result));
+      var data = normalizeImported(obj);
+      if (!data) { toast('文件格式不对，不是本软件的备份', 'err'); return; }
+      if (!confirm('导入将覆盖当前全部数据（' + state.shops.length + ' 家店铺 → ' + data.shops.length + ' 家）。确定继续？')) return;
+      state = data;
+      saveState(); render(); toast('已从备份恢复', 'ok');
+    } catch (e) {
+      toast('文件读取失败：' + e.message, 'err');
+    }
+  };
+  reader.onerror = function () { toast('文件读取失败', 'err'); };
+  reader.readAsText(file);
+}
+function makeSyncCode(){
+  var payload = { app: '店铺与子账号管理台', version: 1, exportedAt: todayText(), data: state };
+  var json = JSON.stringify(payload);
+  var b64 = btoa(unescape(encodeURIComponent(json)));
+  return 'SHOPADMIN1:' + b64;
+}
+function applySyncCode(txt){
+  var s = String(txt || '').trim();
+  if (!s) { toast('请先粘贴同步码', 'err'); return; }
+  var b64 = s.indexOf('SHOPADMIN1:') === 0 ? s.slice(11) : s;
+  try {
+    var json = decodeURIComponent(escape(atob(b64.trim())));
+    var data = normalizeImported(JSON.parse(json));
+    if (!data) { toast('同步码内容不完整', 'err'); return; }
+    if (!confirm('应用同步码会覆盖当前数据（' + state.shops.length + ' 家 → ' + data.shops.length + ' 家）。确定？')) return;
+    state = data;
+    saveState(); render(); toast('同步完成', 'ok');
+  } catch (e) {
+    toast('同步码解析失败，请确认复制完整', 'err');
+  }
+}
+
+/* SECTION: boot */
+var bootView = (location.hash || '').replace('#', '');
+for (var bi = 0; bi < VIEWS.length; bi++) {
+  if (VIEWS[bi].id === bootView) { view = bootView; break; }
+}
+try {
+  applyDensity(localStorage.getItem(LS_DENSE) !== '0');
+} catch (e) {
+  applyDensity(true);
+}
+state = loadState();
+renderTabs();
+render();
+pullCloud().then(function (ok) {
+  booted = true;
+  render();
+  if (ok) {
+    setHint('已从云端载入 · ' + (lastSync || ''));
+  } else {
+    setHint('云端未连接：请双击「启动管理台.bat」后再打开本页');
+  }
+});
+</script>
+</body>
+</html>
