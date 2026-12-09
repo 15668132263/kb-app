@@ -4312,9 +4312,13 @@ function renderSeats(main){
 
     /* 未分配 */
     var up = h('div', { class: 'panel', style: { marginTop: '10px' } });
-    up.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '7px' } }, [
+    up.appendChild(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '7px', flexWrap: 'wrap' } }, [
       h('h3', { style: { margin: '0' }, text: '未分配坐席的子账号' }),
-      h('span', { class: board.unassigned.length ? 'health warn' : 'health ok', text: board.unassigned.length + ' 个' })
+      h('span', { class: board.unassigned.length ? 'health warn' : 'health ok', text: board.unassigned.length + ' 个' }),
+      board.unassigned.length ? h('button', {
+        class: 'btn sm', style: { marginLeft: 'auto' },
+        onclick: function () { autoAssignSeats(); }
+      }, '按号主自动分工位') : null
     ]));
     if (!board.unassigned.length) {
       up.appendChild(h('div', { style: { fontSize: '12.5px', color: 'var(--muted)' }, text: '全部子账号都已分配到坐席' }));
@@ -4354,6 +4358,42 @@ function renderSeats(main){
     }
   }
   paint();
+}
+
+/* 按号主自动分工位：同一个号主尽量坐同一工位，没有工位的号主依次占空位 */
+function autoAssignSeats(){
+  var rows = allAccountRows();
+  var holderSeat = {};
+  var used = {};
+  rows.forEach(function (r) {
+    var s = seatOf(r.acc);
+    var h = (r.acc.holder || '').trim();
+    if (s) used[s] = 1;
+    if (s && h && !holderSeat[h]) holderSeat[h] = s;
+  });
+  var next = 1;
+  function freeSeat(){
+    while (used[String(next)]) next++;
+    used[String(next)] = 1;
+    return String(next);
+  }
+  var n = 0, noHolder = 0;
+  rows.forEach(function (r) {
+    if (seatOf(r.acc)) return;
+    var h = (r.acc.holder || '').trim();
+    if (!h) { noHolder++; return; }
+    var s = holderSeat[h] || freeSeat();
+    holderSeat[h] = s;
+    r.acc.seat = s;
+    n++;
+  });
+  if (!n) { toast('没有可以自动分配的子账号（缺号主的要先补号主）', 'err'); return; }
+  var maxSeat = 0;
+  rows.forEach(function (r) { var s = Number(seatOf(r.acc)); if (s > maxSeat) maxSeat = s; });
+  state.taxCfg = state.taxCfg || defaultTaxCfg();
+  state.taxCfg.seats = Math.max(state.taxCfg.seats || 10, maxSeat);
+  saveState(); render();
+  toast('已按号主分好 ' + n + ' 个账号（共 ' + maxSeat + ' 个工位）' + (noHolder ? '，' + noHolder + ' 个缺号主未分配' : ''), 'ok');
 }
 
 function exportSeatsCsv(board){
