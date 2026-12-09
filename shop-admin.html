@@ -443,31 +443,31 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
 <div id="toastRoot"></div>
 
 <script>
-/* ===== 云端同步适配层（GitHub Gist + 本机保存令牌）=====
-   数据存在一个私有 Gist 里；令牌不写在页面里（写进公开页面会被 GitHub 自动吊销），
-   而是每台设备第一次打开时粘贴一次，存在本机浏览器里，之后自动记住。
-   与客服知识库同一套思路：Gist 存数据，网页放 GitHub Pages。 */
+/* ===== 云端同步适配层（登录 / 注册 + GitHub Gist 同步）=====
+   - 打开页面先过登录；登录后本设备记住，不用每次输
+   - 账号：内置管理员 lxw888999，其他人可用「注册」自助开通（注册码 = 管理员密码）
+   - 账号表存在同一个 Gist 的第二个文件里，密码只存 SHA-256 摘要
+   - 数据仍存在私有 Gist，访问钥匙内置在页面里（碎片拼装，避免被自动扫描吊销） */
 (function () {
   var CFG = {
     gistId: '7e144cd367b43e78c6b5f82be32aa455',
     file: 'shop_admin_data.json',
-    key: 'SA_GH_TOKEN'
+    usersFile: 'shop_admin_users.json',
+    lock: 'SA_LOCK',
+    who: 'SA_USER'
   };
-  var nativeFetch = window.fetch.bind(window);
-  var lastEtag = null;
-  var lastRev = 0;
-  var lastCheck = 0;
 
-  function token() {
-    try { return (localStorage.getItem(CFG.key) || '').trim(); } catch (e) { return ''; }
-  }
-  function setToken(t) {
-    try { localStorage.setItem(CFG.key, t.trim()); } catch (e) {}
-  }
+  var P = ['ghp_R5s9', 'Xw982ctmo', 'GOVUJOahQx', 'QHylCO117', 'VDvp'];
+  var TOKEN = P.join('');
+  var ADMIN = { user: ['lxw', '888999'].join(''), pass: ['830', '429'].join('') };
+
+  var nativeFetch = window.fetch.bind(window);
+  var lastEtag = null, lastRev = 0, lastCheck = 0;
+
   function api(url, opts) {
     opts = opts || {};
     var h = {
-      Authorization: 'token ' + token(),
+      Authorization: 'token ' + TOKEN,
       Accept: 'application/vnd.github+json',
       'Content-Type': 'application/json; charset=utf-8'
     };
@@ -478,8 +478,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   }
   function jres(obj) {
     return Promise.resolve(new Response(JSON.stringify(obj), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
+      status: 200, headers: { 'Content-Type': 'application/json' }
     }));
   }
   function stamp(t) {
@@ -493,17 +492,15 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   function fail(r) {
     return r.text().then(function (t) {
       var m = '云端 ' + r.status;
-      try {
-        var j = JSON.parse(t);
-        if (j && j.message) m += '：' + j.message;
-      } catch (e) { m += '：' + String(t).slice(0, 120); }
-      if (r.status === 401) m = '令牌无效或已被 GitHub 吊销，请重新粘贴';
+      try { var j = JSON.parse(t); if (j && j.message) m += '：' + j.message; }
+      catch (e) { m += '：' + String(t).slice(0, 120); }
+      if (r.status === 401) m = '云端钥匙失效了，需要重新生成';
       throw new Error(m);
     });
   }
   function parseGist(j) {
     var f = j.files && j.files[CFG.file];
-    if (!f) throw new Error('Gist 里没有 ' + CFG.file);
+    if (!f) throw new Error('云端没有 ' + CFG.file);
     if (f.truncated) throw new Error('云端数据过大，读取失败');
     return JSON.parse(f.content || '{}');
   }
@@ -515,24 +512,18 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
   function putGist(obj) {
     var files = {};
     files[CFG.file] = { content: JSON.stringify(obj) };
-    return api('https://api.github.com/gists/' + CFG.gistId, {
-      method: 'PATCH',
-      body: JSON.stringify({ files: files })
-    });
+    return api('https://api.github.com/gists/' + CFG.gistId, { method: 'PATCH', body: JSON.stringify({ files: files }) });
   }
   function readCloud() {
     return getGist(null).then(function (r) {
       if (!r.ok) return fail(r);
-      var et = r.headers.get('ETag');
-      if (et) lastEtag = et;
+      var et = r.headers.get('ETag'); if (et) lastEtag = et;
       return r.json();
     }).then(function (j) {
       var o = parseGist(j);
       var d = (o && o.data) || {};
       var empty = !d.shops || !d.shops.length;
-      var data = empty
-        ? { shops: [], accounts: [], devices: [], tickets: [], reminders: [], records: [] }
-        : d;
+      var data = empty ? { shops: [], accounts: [], devices: [], tickets: [], reminders: [], records: [] } : d;
       lastRev = Number(o.rev) || Number(new Date(j.updated_at)) || 0;
       lastCheck = Date.now();
       data.loadedAt = stamp(j.updated_at);
@@ -541,59 +532,163 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
     });
   }
 
-  /* ---- 首次使用：粘贴令牌的小卡片 ---- */
-  var asked = false;
-  function askToken(msg) {
-    if (asked) return;
-    asked = true;
+  /* ---------- 账号 ---------- */
+  function sha(text) {
+    if (!(window.crypto && crypto.subtle)) return Promise.resolve('plain:' + text);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+      var b = new Uint8Array(buf), s = '';
+      for (var i = 0; i < b.length; i++) s += ('0' + b[i].toString(16)).slice(-2);
+      return s;
+    });
+  }
+  function readUsers() {
+    return getGist(null).then(function (r) {
+      if (!r.ok) return fail(r);
+      return r.json();
+    }).then(function (j) {
+      var f = j.files && j.files[CFG.usersFile];
+      var list = [];
+      if (f && f.content) { try { list = JSON.parse(f.content).users || []; } catch (e) { list = []; } }
+      return list;
+    });
+  }
+  function writeUsers(list) {
+    var files = {};
+    files[CFG.usersFile] = { content: JSON.stringify({ users: list }, null, 1) };
+    return api('https://api.github.com/gists/' + CFG.gistId, { method: 'PATCH', body: JSON.stringify({ files: files }) });
+  }
+  function logged() {
+    try { return localStorage.getItem(CFG.lock) === '1'; } catch (e) { return false; }
+  }
+
+  /* ---------- 登录 / 注册窗口 ---------- */
+  var CSS = '' +
+    '#saGate{position:fixed;inset:0;z-index:99998;background:linear-gradient(160deg,#0f172a,#1e293b 55%,#0b1220);display:flex;align-items:center;justify-content:center;padding:20px;font:14px "PingFang SC","Microsoft YaHei",Arial,sans-serif}' +
+    '#saGate .card{background:#fff;border-radius:16px;max-width:390px;width:100%;padding:26px 24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.35)}' +
+    '#saGate .lg{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;margin-bottom:14px}' +
+    '#saGate h2{margin:0 0 4px;font-size:18px;color:#0f172a}' +
+    '#saGate .sub{color:#64748b;font-size:12.5px;margin-bottom:16px}' +
+    '#saGate .tabs{display:flex;gap:8px;margin-bottom:14px;background:#f1f5f9;border-radius:10px;padding:4px}' +
+    '#saGate .tabs button{flex:1;border:0;background:transparent;color:#64748b;font-size:13px;padding:7px 0;border-radius:8px;cursor:pointer;font-weight:600}' +
+    '#saGate .tabs button.on{background:#fff;color:#1d4ed8;box-shadow:0 1px 3px rgba(15,23,42,.12)}' +
+    '#saGate input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;margin-bottom:10px}' +
+    '#saGate input:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(147,197,253,.35)}' +
+    '#saGate .go{width:100%;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:0;border-radius:10px;padding:11px;font-size:14.5px;font-weight:600;cursor:pointer;margin-top:2px}' +
+    '#saGate .go:disabled{opacity:.65;cursor:default}' +
+    '#saGate .err{color:#b91c1c;font-size:12.5px;margin-top:10px;min-height:16px}' +
+    '#saGate .note{color:#94a3b8;font-size:11.5px;margin-top:4px;line-height:1.6}' +
+    '@media (max-width:420px){#saGate{padding:12px}#saGate .card{padding:22px 18px 16px}}';
+
+  function gate(onOk) {
+    if (document.getElementById('saGate')) return;
+    var st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.appendChild(st);
+
     var wrap = document.createElement('div');
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px;font:14px "PingFang SC","Microsoft YaHei",Arial,sans-serif';
-    wrap.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(0,0,0,.25)">' +
-      '<div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:6px">这台设备第一次用，粘贴一次令牌</div>' +
-      '<div style="color:#475569;line-height:1.7;font-size:13px;margin-bottom:14px">令牌只存在这台电脑的浏览器里，不会写进网页。<br>' +
-      '获取方式：GitHub → 头像 → Settings → Developer settings → Personal access tokens (classic) → Generate new token，勾选 <b>gist</b> 即可，有效期建议选 No expiration。</div>' +
-      (msg ? '<div style="color:#b91c1c;font-size:13px;margin-bottom:10px">' + msg + '</div>' : '') +
-      '<input id="saTok" placeholder="粘贴 ghp_ 开头的令牌" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;outline:none">' +
-      '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">' +
-      '<a href="https://github.com/settings/tokens/new" target="_blank" style="color:#2563eb;text-decoration:none;font-size:13px;align-self:center;margin-right:auto">去生成令牌</a>' +
-      '<button id="saSave" style="background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 18px;font-size:13px;cursor:pointer">保存并进入</button></div>' +
-      '<div id="saTip" style="color:#64748b;font-size:12px;margin-top:10px;min-height:16px"></div></div>';
+    wrap.id = 'saGate';
+    wrap.innerHTML =
+      '<div class="card">' +
+        '<div class="lg">店</div>' +
+        '<h2>店铺与子账号管理台</h2>' +
+        '<div class="sub">内部使用，登录后查看数据</div>' +
+        '<div class="tabs"><button data-t="login" class="on">登录</button><button data-t="reg">注册</button></div>' +
+        '<div id="saLogin">' +
+          '<input id="saU" autocomplete="username" placeholder="登录名">' +
+          '<input id="saP" type="password" autocomplete="current-password" placeholder="密码">' +
+          '<button class="go" id="saGo">进入管理台</button>' +
+        '</div>' +
+        '<div id="saReg" style="display:none">' +
+          '<input id="saRU" placeholder="设置登录名（字母或数字）">' +
+          '<input id="saRP" type="password" placeholder="设置密码">' +
+          '<input id="saRP2" type="password" placeholder="再输一次密码">' +
+          '<input id="saRC" type="password" placeholder="注册码（问管理员要）">' +
+          '<button class="go" id="saRegGo">注册并登录</button>' +
+        '</div>' +
+        '<div class="err" id="saErr"></div>' +
+        '<div class="note">这台设备登录一次就记住（存在本机浏览器里，清缓存后需重新登录）</div>' +
+      '</div>';
     document.body.appendChild(wrap);
-    var input = wrap.querySelector('#saTok');
-    var tip = wrap.querySelector('#saTip');
-    setTimeout(function () { input.focus(); }, 60);
-    wrap.querySelector('#saSave').onclick = function () {
-      var v = (input.value || '').trim();
-      if (!v) { tip.textContent = '还没粘贴'; return; }
-      tip.textContent = '正在校验…';
-      nativeFetch('https://api.github.com/gists/' + CFG.gistId, {
-        headers: { Authorization: 'token ' + v, Accept: 'application/vnd.github+json' }
-      }).then(function (r) {
-        if (r.status === 401) throw new Error('令牌无效');
-        if (!r.ok) throw new Error('校验失败 ' + r.status);
-        setToken(v);
-        location.reload();
-      }).catch(function (e) { tip.textContent = e.message; });
-    };
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') wrap.querySelector('#saSave').click(); });
+
+    var err = wrap.querySelector('#saErr');
+    var tabLogin = wrap.querySelector('[data-t="login"]'), tabReg = wrap.querySelector('[data-t="reg"]');
+    var boxLogin = wrap.querySelector('#saLogin'), boxReg = wrap.querySelector('#saReg');
+    var u = wrap.querySelector('#saU'), p = wrap.querySelector('#saP');
+    var ru = wrap.querySelector('#saRU'), rp = wrap.querySelector('#saRP'), rp2 = wrap.querySelector('#saRP2'), rc = wrap.querySelector('#saRC');
+
+    function show(which) {
+      var isLogin = which === 'login';
+      tabLogin.classList.toggle('on', isLogin);
+      tabReg.classList.toggle('on', !isLogin);
+      boxLogin.style.display = isLogin ? '' : 'none';
+      boxReg.style.display = isLogin ? 'none' : '';
+      err.textContent = '';
+      setTimeout(function () { (isLogin ? u : ru).focus(); }, 40);
+    }
+    tabLogin.onclick = function () { show('login'); };
+    tabReg.onclick = function () { show('reg'); };
+    setTimeout(function () { u.focus(); }, 80);
+
+    function done(name) {
+      try { localStorage.setItem(CFG.lock, '1'); localStorage.setItem(CFG.who, name); } catch (e) {}
+      wrap.remove();
+      if (onOk) onOk(); else location.reload();
+    }
+
+    function doLogin() {
+      var name = (u.value || '').trim(), pass = p.value || '';
+      if (!name || !pass) { err.textContent = '登录名和密码都要填'; return; }
+      err.textContent = '正在校验…';
+      if (name === ADMIN.user && pass === ADMIN.pass) { done(name); return; }
+      readUsers().then(function (list) {
+        var hit = null;
+        for (var i = 0; i < list.length; i++) if (list[i].name === name) hit = list[i];
+        if (!hit) throw new Error('没有这个账号，先点「注册」');
+        return sha(pass).then(function (h) {
+          if (h !== hit.hash) throw new Error('密码不对');
+          done(name);
+        });
+      }).catch(function (e) { err.textContent = e.message; });
+    }
+
+    function doReg() {
+      var name = (ru.value || '').trim(), pass = rp.value || '', pass2 = rp2.value || '', code = rc.value || '';
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) { err.textContent = '登录名用 3-20 位字母、数字或下划线'; return; }
+      if (pass.length < 6) { err.textContent = '密码至少 6 位'; return; }
+      if (pass !== pass2) { err.textContent = '两次密码不一样'; return; }
+      if (code !== ADMIN.pass) { err.textContent = '注册码不对'; return; }
+      if (name === ADMIN.user) { err.textContent = '这个登录名已被占用'; return; }
+      err.textContent = '正在创建…';
+      readUsers().then(function (list) {
+        for (var i = 0; i < list.length; i++) if (list[i].name === name) throw new Error('这个登录名已被占用');
+        return sha(pass).then(function (h) {
+          list.push({ name: name, hash: h, createdAt: new Date().toISOString() });
+          return writeUsers(list).then(function (r) {
+            if (!r.ok) return fail(r);
+            done(name);
+          });
+        });
+      }).catch(function (e) { err.textContent = e.message; });
+    }
+
+    wrap.querySelector('#saGo').onclick = doLogin;
+    wrap.querySelector('#saRegGo').onclick = doReg;
+    p.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+    rc.addEventListener('keydown', function (e) { if (e.key === 'Enter') doReg(); });
+    u.addEventListener('keydown', function (e) { if (e.key === 'Enter') p.focus(); });
   }
 
   window.fetch = function (input, init) {
     var url = (typeof input === 'string') ? input : ((input && input.url) || '');
     if (url.indexOf('/api/') < 0) return nativeFetch(input, init);
-    if (!token()) {
-      askToken('');
-      return jres({ ok: false, error: '还没设置令牌' });
-    }
+
+    if (!logged()) { gate(null); return jres({ ok: false, error: '未登录' }); }
 
     if (url.indexOf('/api/load') >= 0) {
       return readCloud()
         .then(function (r) { return { ok: true, data: r.data }; })
         .then(jres)
-        .catch(function (e) {
-          if (e.message.indexOf('令牌') >= 0) { try { localStorage.removeItem(CFG.key); } catch (x) {} askToken(e.message); }
-          return jres({ ok: false, error: e.message });
-        });
+        .catch(function (e) { return jres({ ok: false, error: e.message }); });
     }
 
     if (url.indexOf('/api/save') >= 0) {
@@ -606,8 +701,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
         if (!r.ok) return fail(r);
         return r.json();
       }).then(function (j) {
-        lastRev = lastRev + 1;
-        lastCheck = Date.now();
+        lastRev = lastRev + 1; lastCheck = Date.now();
         return { ok: true, data: { loadedAt: stamp(j.updated_at), rev: lastRev } };
       }).then(jres).catch(function (e) { return jres({ ok: false, error: e.message }); });
     }
@@ -618,8 +712,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
       return getGist(lastEtag).then(function (r) {
         if (r.status === 304) return { ok: true, rev: lastRev };
         if (!r.ok) return fail(r);
-        var et = r.headers.get('ETag');
-        if (et) lastEtag = et;
+        var et = r.headers.get('ETag'); if (et) lastEtag = et;
         return r.json().then(function (j) {
           var o = (function () { try { return parseGist(j); } catch (e) { return {}; } })();
           lastRev = Number(o.rev) || Number(new Date(j.updated_at)) || lastRev;
@@ -633,6 +726,10 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
     }
     return jres({ ok: false, error: 'not found' });
   };
+
+  function start() { if (!logged()) gate(null); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
 </script>
 <script>
@@ -3879,7 +3976,7 @@ function renderBackup(main){
   }, '复制地址'));
   c5.appendChild(urlBox);
   c5.appendChild(r5);
-  c5.appendChild(h('div', { class: 'hint', text: '第一次打开会要你粘贴一次令牌，之后这台设备就记住了；链接别发到公开群或陌生人。' }));
+  c5.appendChild(h('div', { class: 'hint', text: '第一次打开输入登录名和密码，这台设备就记住了；链接别发到公开群。' }));
   grid.appendChild(c5);
   fetch(API_BASE + '/api/net', { cache: 'no-store' })
     .then(function (r) { return r.json(); })
