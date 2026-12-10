@@ -1604,6 +1604,7 @@ var VIEWS = [
   { id: 'tax', label: '报税' },
   { id: 'devices', label: '手机与卡' },
   { id: 'risk', label: '防关联' },
+  { id: 'plan', label: '分配建议' },
   { id: 'phones', label: '号码台账' },
   { id: 'backup', label: '备份与导出' }
 ];
@@ -1650,6 +1651,7 @@ function render(){
   else if (view === 'tax') renderTax(main);
   else if (view === 'devices') renderDevices(main);
   else if (view === 'risk') renderRisk(main);
+  else if (view === 'plan') renderPlan(main);
   else if (view === 'phones') renderPhones(main);
   else if (view === 'backup') renderBackup(main);
   try { maskSensitive(); } catch (e) {}
@@ -2750,6 +2752,221 @@ function renderRisk(main){
     var w6 = h('div', { class: 'ptable' }); w6.appendChild(t6); p6.appendChild(w6);
   }
   main.appendChild(p6);
+}
+
+/* SECTION: 分配建议 */
+function cardScore(num){
+  var k = normPhone(num), m = {};
+  if (!k) return m;
+  state.shops.forEach(function (s) {
+    var e = entKey(s);
+    if (normPhone(s.regPhone) === k) m[e] = (m[e] || 0) + 3;
+    if (normPhone(s.withdrawPhone) === k) m[e] = (m[e] || 0) + 2;
+    (s.accounts || []).forEach(function (a) {
+      if (normPhone(a.phone) === k) m[e] = (m[e] || 0) + 1;
+    });
+  });
+  return m;
+}
+function cardDom(num){
+  var m = cardScore(num), ents = Object.keys(m);
+  ents.sort(function (a, b) { return m[b] - m[a]; });
+  return {
+    entity: ents.length ? ents[0] : '',
+    score: ents.length ? m[ents[0]] : 0,
+    others: ents.slice(1).map(function (e) { return { entity: e, score: m[e] }; })
+  };
+}
+function cardSlotOf(num){
+  var k = normPhone(num);
+  if (!k) return null;
+  for (var i = 0; i < state.devices.length; i++) {
+    var d = state.devices[i];
+    if (normPhone(d.sim1) === k) return { dev: d, slot: 1 };
+    if (normPhone(d.sim2) === k) return { dev: d, slot: 2 };
+  }
+  return null;
+}
+function cardLocked(num){
+  var s = cardSlotOf(num);
+  if (!s) return false;
+  var note = s.dev.note || '';
+  return note.indexOf(s.slot === 1 ? '卡一不能动' : '卡二不能动') >= 0;
+}
+/* 一台手机的“主主体”：锁定的卡优先，其次看两张卡各自的主导主体 */
+function devHomeEntity(d){
+  var a = cardDom(d.sim1), b = cardDom(d.sim2);
+  if (cardLocked(d.sim1) && a.entity) return a.entity;
+  if (cardLocked(d.sim2) && b.entity) return b.entity;
+  if (a.entity && b.entity) return a.score >= b.score ? a.entity : b.entity;
+  return a.entity || b.entity || '';
+}
+
+function renderPlan(main){
+  ENT_ALIAS = null;
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '分配建议' }),
+    h('p', { text: '按主体把号、机、店一一分开：一个号只服务一个主体，一台机只登同一主体的店；打★的卡已标记不能动，方案里会避开' })
+  ]));
+
+  /* 手机侧 */
+  var devRows = state.devices.map(function (d) {
+    return { d: d, home: devHomeEntity(d), a: cardDom(d.sim1), b: cardDom(d.sim2) };
+  });
+
+  /* 号侧：手机里的卡 + 店里出现但没装机的号 */
+  var seen = {}, nums = [];
+  state.devices.forEach(function (d) {
+    [d.sim1, d.sim2].forEach(function (n) {
+      var k = normPhone(n);
+      if (k && !seen[k]) { seen[k] = 1; nums.push(n); }
+    });
+  });
+  state.shops.forEach(function (s) {
+    [s.regPhone, s.withdrawPhone].forEach(function (n) {
+      var k = normPhone(n);
+      if (k && !seen[k]) { seen[k] = 1; nums.push(n); }
+    });
+    (s.accounts || []).forEach(function (a) {
+      var k = normPhone(a.phone);
+      if (k && !seen[k]) { seen[k] = 1; nums.push(a.phone); }
+    });
+  });
+  var numRows = nums.map(function (n) {
+    var dom = cardDom(n), sl = cardSlotOf(n);
+    return { num: n, dom: dom, slot: sl, locked: cardLocked(n), shops: phoneTotalShops(n) };
+  }).sort(function (x, y) { return y.shops - x.shops; });
+
+  var conflictCards = numRows.filter(function (r) { return r.dom.others.length && r.shops; });
+  var noShopNums = numRows.filter(function (r) { return !r.shops; });
+  var freeDevs = devRows.filter(function (r) { return !r.home; });
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['手机', state.devices.length, '台'],
+    ['号卡', numRows.length, '个'],
+    ['单主体专属号', numRows.filter(function (r) { return r.dom.entity && !r.dom.others.length; }).length, '个'],
+    ['跨主体用号', conflictCards.length, '个'],
+    ['空闲号', noShopNums.length, '个'],
+    ['空闲机', freeDevs.length, '台']
+  ].forEach(function (x) {
+    var st = h('div', { class: 'mini-stat' });
+    st.appendChild(h('div', { class: 'mk', text: x[0] }));
+    st.appendChild(h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })]));
+    stats.appendChild(st);
+  });
+  main.appendChild(stats);
+
+  function tbl(heads, rows){
+    var w = h('div', { class: 'ptable' }), t = h('table'), th = h('thead');
+    th.appendChild(h('tr', null, heads.map(function (x) { return h('th', { text: x }); })));
+    t.appendChild(th);
+    var tb = h('tbody');
+    rows.forEach(function (cells) { tb.appendChild(h('tr', null, cells.map(function (c) { return (c && c.nodeType) ? h('td', null, c) : h('td', { text: c === undefined || c === null ? '' : String(c) }); }))); });
+    t.appendChild(tb);
+    w.appendChild(t); return w;
+  }
+
+  /* ① 每张卡该装进哪台手机 */
+  var p1 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p1.appendChild(h('h3', { text: '① 号卡归属与装机建议 · ' + numRows.length + ' 个号' }));
+  p1.appendChild(h('div', { class: 'hint', text: '判定依据：这个号在哪些主体名下做过注册号（权重3）、提现号（2）、子账号（1）。主导主体就是它该归的主体。标★的是不能动卡。' }));
+  var rows1 = numRows.map(function (r) {
+    var cur = r.slot ? (r.slot.dev.name || '未命名') + ' · 卡' + r.slot.slot : '未装机';
+    var advice;
+    if (!r.shops) advice = '空闲号，可留给新店';
+    else if (!r.dom.others.length) advice = '归属清晰，保持不动';
+    else advice = '需拆号：把 ' + r.dom.others.map(function (o) { return o.entity; }).join('、') + ' 的店改走别的号';
+    return [
+      h('span', { class: 'mono', text: r.num }),
+      r.dom.entity || '（无店）',
+      r.shops ? r.shops + ' 家' : '0',
+      cur + (r.locked ? ' ★' : ''),
+      r.dom.others.length ? h('span', { class: 'health ' + (r.dom.others.length > 1 ? 'bad' : 'warn'), text: String(r.dom.others.length) }) : h('span', { class: 'health ok', text: '0' }),
+      advice
+    ];
+  });
+  p1.appendChild(tbl(['号码', '主导主体', '挂店数', '当前所在', '跨主体数', '建议'], rows1));
+  main.appendChild(p1);
+
+  /* ② 每台手机建议登录哪些店 */
+  var p2 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p2.appendChild(h('h3', { text: '② 每台手机建议登录的店铺' }));
+  p2.appendChild(h('div', { class: 'hint', text: '同一主体下的店按数量均摊到该主体的手机上，尽量一台机只登同一主体的店；空闲机不安排，留给新店。' }));
+  var entShops = {};
+  state.shops.forEach(function (s) {
+    var e = entKey(s);
+    (entShops[e] = entShops[e] || []).push(s);
+  });
+  var entDevs = {};
+  devRows.forEach(function (r) {
+    if (!r.home) return;
+    (entDevs[r.home] = entDevs[r.home] || []).push(r);
+  });
+  var rows2 = [];
+  Object.keys(entShops).sort(function (a, b) { return entShops[b].length - entShops[a].length; }).forEach(function (e) {
+    var shops = entShops[e], devs = entDevs[e] || [];
+    if (!devs.length) {
+      rows2.push([e, '（无专属手机）', shops.length + ' 家', '—', '需补一台机＋一个该主体的号']);
+      return;
+    }
+    devs.forEach(function (dr, i) {
+      var mine = shops.filter(function (s, si) { return si % devs.length === i; });
+      var card = normPhone(dr.d.sim1) ? dr.d.sim1 : dr.d.sim2;
+      rows2.push([
+        e,
+        (dr.d.name || '未命名') + (cardLocked(dr.d.sim1) || cardLocked(dr.d.sim2) ? ' ★' : ''),
+        mine.length + ' 家',
+        mine.map(function (s) { return s.platform + '·' + s.name; }).join('、') || '—',
+        card + (dr.d.sim1Brand ? '（' + dr.d.sim1Brand + '）' : '')
+      ]);
+    });
+  });
+  p2.appendChild(tbl(['主体', '建议手机', '店铺数', '建议登录店铺', '主用卡'], rows2));
+  main.appendChild(p2);
+
+  /* ③ 必须拆开的店（当前用的号属于别的主体） */
+  var p3 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p3.appendChild(h('h3', { text: '③ 注册号/提现号属于别的主体的店 · ' + conflictCards.length + ' 个号' }));
+  p3.appendChild(h('div', { class: 'hint', text: '只看注册号和提现号（子账号共用号属人员使用，风险次要）。这些店的号主导归属是另一个主体，防关联最该先处理：把店改挂到本主体自己的号上。' }));
+  var rows3 = [];
+  var s3use = {};
+  conflictCards.forEach(function (r) {
+    state.shops.forEach(function (s) {
+      var k = normPhone(r.num), owner = entKey(s);
+      var hit = normPhone(s.regPhone) === k || normPhone(s.withdrawPhone) === k;
+      if (!hit || owner === r.dom.entity) return;
+      var pool = numRows.filter(function (x) { return x.dom.entity === owner && x !== r && !x.locked; })
+        .sort(function (a, b) { return a.shops - b.shops; });
+      var sug;
+      if (pool.length) {
+        var ui = s3use[owner] || 0;
+        sug = pool[ui % pool.length].num;
+        s3use[owner] = ui + 1;
+      } else sug = noShopNums.length ? noShopNums[0].num : '需新开一张卡';
+      rows3.push([
+        h('span', { class: 'chip ' + devPlatformClass(s.platform), text: s.platform }),
+        s.name,
+        owner,
+        r.num,
+        sug,
+        sug === '需新开一张卡' ? h('span', { class: 'health bad', text: '缺号' }) : h('span', { class: 'health warn', text: '可切换' })
+      ]);
+    });
+  });
+  if (rows3.length) p3.appendChild(tbl(['平台', '店铺', '所属主体', '当前用号', '建议改用', '状态'], rows3));
+  else p3.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '不需要换号' }), '每个店用的号都归属本主体']));
+  main.appendChild(p3);
+
+  /* ④ 不能动的卡 + 空闲机 */
+  var p4 = h('div', { class: 'panel' });
+  p4.appendChild(h('h3', { text: '④ 锁定卡与预留资源' }));
+  var locked = numRows.filter(function (r) { return r.locked; });
+  var lockTxt = locked.length ? locked.map(function (r) { return r.num + '（' + (r.slot ? r.slot.dev.name : '') + ' 卡' + (r.slot ? r.slot.slot : '') + '）'; }).join('、') : '无';
+  p4.appendChild(h('div', { class: 'hint', text: '不能动的卡：' + lockTxt }));
+  p4.appendChild(h('div', { class: 'hint', text: '空闲手机（可直接开新店）：' + (freeDevs.length ? freeDevs.map(function (r) { return r.d.name; }).join('、') : '无') }));
+  p4.appendChild(h('div', { class: 'hint', text: '空闲号（可给新店）：' + (noShopNums.length ? noShopNums.map(function (r) { return r.num; }).join('、') : '无') }));
+  main.appendChild(p4);
 }
 
 /* SECTION: view tickets */
@@ -4076,6 +4293,10 @@ function renderDevices(main){
       if (brand) hd.appendChild(h('span', { class: 'slot-tag', text: brand }));
       var total = phoneTotalShops(num);
       hd.appendChild(h('span', { class: total ? 'health ok' : 'health warn', text: total ? (total + ' 家店') : '未绑店铺' }));
+      var noteTxt = d.note || '';
+      if (noteTxt.indexOf(slotName === '卡1' ? '卡一不能动' : '卡二不能动') >= 0) {
+        hd.appendChild(h('span', { class: 'health bad', text: '★不可动' }));
+      }
     } else {
       hd.appendChild(h('span', { style: { fontSize: '12px', color: '#8c97a8' }, text: '空卡槽' }));
       hd.appendChild(h('span', { class: 'health warn', text: '未绑店铺' }));
