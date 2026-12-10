@@ -1087,7 +1087,9 @@ function buildCloudPayload(){
   (state.devices || []).forEach(function (d) {
     devRows.push([
       d.name || '', d.brand || '', d.sim1 || '', d.sim1Brand || '',
-      d.sim2 || '', d.sim2Brand || '', d.owner || '', d.status || '在用', d.note || ''
+      d.sim2 || '', d.sim2Brand || '', d.owner || '', d.status || '在用', d.note || '',
+      d.sim1Plan || '', d.sim1Fee || '', d.sim1Extra || '',
+      d.sim2Plan || '', d.sim2Fee || '', d.sim2Extra || ''
     ]);
   });
   var tkRows = [COLS.tickets.slice()];
@@ -1189,7 +1191,9 @@ function applyCloudData(d){
       id: uid(), name: o['手机名称'] || '', brand: o['机型'] || '',
       sim1: o['卡1号码'] || '', sim1Brand: o['卡1品牌'] || '',
       sim2: o['卡2号码'] || '', sim2Brand: o['卡2品牌'] || '',
-      owner: o['归属人'] || '', status: o['状态'] || '在用', note: o['备注'] || ''
+      owner: o['归属人'] || '', status: o['状态'] || '在用', note: o['备注'] || '',
+      sim1Plan: o['卡1套餐'] || '', sim1Fee: o['卡1月租'] || '', sim1Extra: o['卡1副卡宽带'] || '',
+      sim2Plan: o['卡2套餐'] || '', sim2Fee: o['卡2月租'] || '', sim2Extra: o['卡2副卡宽带'] || ''
     };
   });
 
@@ -1323,7 +1327,7 @@ function pushCloud(){
 var COLS = {
   shops: ['平台','店铺名称','主体','注册手机号','提现手机号','证件号','邮箱','绑定银行卡','支付宝','登录工位','备注','运营状态','主营类目','开店时间','保证金','店铺评分','服务商','纳税类型','店铺ID'],
   accounts: ['平台','店铺名称','子账号','手机号','号主','实名','手机卡槽','备注','坐席'],
-  devices: ['手机名称','机型','卡1号码','卡1品牌','卡2号码','卡2品牌','归属人','状态','备注'],
+  devices: ['手机名称','机型','卡1号码','卡1品牌','卡2号码','卡2品牌','归属人','状态','备注','卡1套餐','卡1月租','卡1副卡宽带','卡2套餐','卡2月租','卡2副卡宽带'],
   tickets: ['工单号','平台','店铺名称','工单类型','标题','详细说明','优先级','状态','负责人','提出人','创建时间','完成时间','备注'],
   reminders: ['提醒事项','平台','店铺名称','类别','到期日期','提前天数','负责人','状态','备注'],
   records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注'],
@@ -3495,13 +3499,22 @@ function renderDevices(main){
   var allPhoneMap = allPhones();
   var unassigned = Object.keys(allPhoneMap).filter(function (p) { return !usedPhones[p]; }).length;
 
+  var feeSum = 0;
+  state.devices.forEach(function (d) {
+    ['sim1Fee', 'sim2Fee'].forEach(function (k) {
+      var v = parseFloat(String(d[k] || '').replace(/[^\d.]/g, ''));
+      if (!isNaN(v)) feeSum += v;
+    });
+  });
+
   var stats = h('div', { class: 'mini-stats' });
   [
     ['手机总数', totalPhones, '台'],
     ['已用卡槽', filledSlots, '个'],
     ['空卡槽', emptySlots, '个'],
     ['卡内号码', Object.keys(usedPhones).length, '个'],
-    ['未装卡号码', unassigned, '个']
+    ['未装卡号码', unassigned, '个'],
+    ['月租合计', Math.round(feeSum * 100) / 100, '元/月']
   ].forEach(function (x) {
     stats.appendChild(h('div', { class: 'mini-stat' }, [
       h('div', { class: 'mk', text: x[0] }),
@@ -3658,7 +3671,9 @@ function renderDevices(main){
       var shopCount = phoneTotalShops(p);
       var slots = deviceSlotsOf(p).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
       var plats = groups.map(function (g) { return g.platform + '×' + g.items.length; }).join('  ');
-      rows.push({ p: p, owner: phoneOwner(p), count: shopCount, slots: slots, plats: plats, groups: groups });
+      var ents = {};
+      groups.forEach(function (g) { g.items.forEach(function (it) { var e = it.shop.entityName || it.shop.entity || '未填主体'; ents[e] = 1; }); });
+      rows.push({ p: p, owner: phoneOwner(p), count: shopCount, slots: slots, plats: plats, groups: groups, entCount: Object.keys(ents).length, ents: Object.keys(ents) });
     });
     rows.sort(function (a, b) { return b.count - a.count; });
 
@@ -3671,7 +3686,7 @@ function renderDevices(main){
     var wrap = h('div', { class: 'ptable' });
     var t = h('table');
     var th = h('thead');
-    th.appendChild(h('tr', null, ['号码', '号主', '挂店数', '平台分布', '装在哪个卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
+    th.appendChild(h('tr', null, ['号码', '号主', '挂店数', '主体数', '平台分布', '装在哪个卡槽', '操作'].map(function (x) { return h('th', { text: x }); })));
     t.appendChild(th);
     var tbody = h('tbody');
     rows.forEach(function (r) {
@@ -3683,6 +3698,11 @@ function renderDevices(main){
         h('td', { class: 'nw mono', text: r.p }),
         h('td', { text: r.owner || '—' }),
         cntCell,
+        h('td', { class: 'nw' }, h('span', {
+          class: r.entCount >= 2 ? 'health bad' : (r.entCount ? 'health ok' : 'health warn'),
+          title: (r.ents || []).join(' / '),
+          text: r.entCount ? (r.entCount + ' 个') : '—'
+        })),
         h('td', { style: { fontSize: '12px' }, text: r.plats || '—' }),
         h('td', { class: 'nw' }, r.slots ? h('span', { class: 'slot', text: r.slots }) : h('span', { class: 'health warn', text: '未装卡' })),
         h('td', { class: 'nw' }, h('button', {
@@ -3713,7 +3733,7 @@ function renderDevices(main){
     toast('已新增 ' + n + ' 台手机，请填写号码', 'ok');
   }
 
-  function slotBlock(d, slotName, numKey, brandKey){
+  function slotBlock(d, slotName, numKey, brandKey, planKey, feeKey, extraKey){
     var num = d[numKey];
     var brand = d[brandKey];
     var box = h('div', { style: { background: '#f8fafd', border: '1px solid #e2e8f2', borderRadius: '9px', padding: '6px 7px', marginTop: '5px' } });
@@ -3729,6 +3749,11 @@ function renderDevices(main){
       hd.appendChild(h('span', { class: 'health warn', text: '未绑店铺' }));
     }
     box.appendChild(hd);
+
+    var planTxt = [d[planKey] || '', d[feeKey] ? (d[feeKey] + ' 元/月') : '', d[extraKey] || ''].filter(function (x) { return !!x; }).join(' · ');
+    if (normPhone(num) && planTxt) {
+      box.appendChild(h('div', { style: { fontSize: '11.5px', color: '#5a6b85', marginTop: '3px' }, text: planTxt }));
+    }
 
     var groups = phoneShopGroups(num);
     if (groups.length) {
@@ -3764,8 +3789,8 @@ function renderDevices(main){
       if (d.owner) head.appendChild(h('span', { class: 'chip tb', text: '归属：' + d.owner }));
       card.appendChild(head);
 
-      card.appendChild(slotBlock(d, '卡1', 'sim1', 'sim1Brand'));
-      card.appendChild(slotBlock(d, '卡2', 'sim2', 'sim2Brand'));
+      card.appendChild(slotBlock(d, '卡1', 'sim1', 'sim1Brand', 'sim1Plan', 'sim1Fee', 'sim1Extra'));
+      card.appendChild(slotBlock(d, '卡2', 'sim2', 'sim2Brand', 'sim2Plan', 'sim2Fee', 'sim2Extra'));
 
       if (d.note) card.appendChild(h('div', { class: 'hint', text: d.note }));
 
@@ -5181,7 +5206,7 @@ function openDeviceEditor(devId){
     return s;
   }
 
-  function simBlock(title, numKey, brandKey){
+  function simBlock(title, numKey, brandKey, planKey, feeKey, extraKey){
     var inp = h('input', { type: 'tel', inputmode: 'numeric', value: draft[numKey] || '', placeholder: '输入 11 位手机号，或从下拉里选', autocomplete: 'off' });
     inp.setAttribute('list', 'devph_' + numKey);
     inp.addEventListener('input', function () { draft[numKey] = this.value; refreshHint(); });
@@ -5212,6 +5237,11 @@ function openDeviceEditor(devId){
         field('号码', inp),
         field('运营商', brandSelect(brandKey))
       ]),
+      h('div', { class: 'form-grid' }, [
+        field('套餐名称', textInput(draft[planKey] || '', '例如 新飞享120元档 / 融合99含宽带', function (v) { draft[planKey] = v; })),
+        field('月租(元)', textInput(draft[feeKey] || '', '例如 120', function (v) { draft[feeKey] = v; }))
+      ]),
+      field('副卡 / 宽带', textInput(draft[extraKey] || '', '例如 副卡1张；300M宽带融合', function (v) { draft[extraKey] = v; })),
       dl,
       hint
     ]);
@@ -5232,8 +5262,8 @@ function openDeviceEditor(devId){
       field('手机名称 *', textInput(draft.name, '例如 手机A / 客服小张的机子', function (v) { draft.name = v; })),
       field('机型型号', textInput(draft.brand, '例如 Redmi Note 12、iPhone 13', function (v) { draft.brand = v; }))
     ]),
-    simBlock('卡槽 1', 'sim1', 'sim1Brand'),
-    simBlock('卡槽 2', 'sim2', 'sim2Brand'),
+    simBlock('卡槽 1', 'sim1', 'sim1Brand', 'sim1Plan', 'sim1Fee', 'sim1Extra'),
+    simBlock('卡槽 2', 'sim2', 'sim2Brand', 'sim2Plan', 'sim2Fee', 'sim2Extra'),
     h('div', { class: 'form-grid' }, [
       field('归属人 / 使用人', textInput(draft.owner, '这台机子谁在用', function (v) { draft.owner = v; })),
       field('状态', statusSel)
