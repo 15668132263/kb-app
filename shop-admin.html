@@ -1603,6 +1603,7 @@ var VIEWS = [
   { id: 'sales', label: '销售额' },
   { id: 'tax', label: '报税' },
   { id: 'devices', label: '手机与卡' },
+  { id: 'risk', label: '防关联' },
   { id: 'phones', label: '号码台账' },
   { id: 'backup', label: '备份与导出' }
 ];
@@ -1648,6 +1649,7 @@ function render(){
   else if (view === 'sales') renderSales(main);
   else if (view === 'tax') renderTax(main);
   else if (view === 'devices') renderDevices(main);
+  else if (view === 'risk') renderRisk(main);
   else if (view === 'phones') renderPhones(main);
   else if (view === 'backup') renderBackup(main);
   try { maskSensitive(); } catch (e) {}
@@ -2477,6 +2479,278 @@ var accGroupMode = 'shop';
 var accHolderFilter = '';
 var accIssueFilter = '';
 var accGroupOpen = {};
+
+/* SECTION: 防关联 */
+var ENT_ALIAS = null;
+function entAliasMap(){
+  if (ENT_ALIAS) return ENT_ALIAS;
+  var m = {};
+  state.shops.forEach(function (s) {
+    var e = (s.entityName || s.entity || '').trim();
+    var mm = e.match(/^(.{2,4})[（(](.{3,40})[)）]$/);
+    if (mm && !m[mm[1].trim()]) m[mm[1].trim()] = mm[2].trim();
+  });
+  ENT_ALIAS = m;
+  return m;
+}
+/* 主体归一：李兴文（嘉祥县腾悦百货商店）与 嘉祥县腾悦百货商店、李兴文 视为同一主体 */
+function entKey(shop){
+  var e = (shop.entityName || shop.entity || '').trim();
+  if (!e) return '未填主体';
+  var mm = e.match(/^(.{2,4})[（(](.{3,40})[)）]$/);
+  if (mm) return mm[2].trim();
+  var al = entAliasMap();
+  if (al[e]) return al[e];
+  return e;
+}
+function devEntList(d){
+  var m = {};
+  ['sim1', 'sim2'].forEach(function (k) {
+    phoneShopGroups(d[k]).forEach(function (g) {
+      g.items.forEach(function (it) {
+        var e = entKey(it.shop);
+        m[e] = 1;
+      });
+    });
+  });
+  return Object.keys(m);
+}
+function devTotalShops(d){
+  var seen = {}, n = 0;
+  ['sim1', 'sim2'].forEach(function (k) {
+    phoneShopGroups(d[k]).forEach(function (g) {
+      g.items.forEach(function (it) {
+        var key = (it.shop.platform || '') + '::' + (it.shop.name || '');
+        if (seen[key]) return;
+        seen[key] = 1; n++;
+      });
+    });
+  });
+  return n;
+}
+function idleDevices(){
+  return state.devices.filter(function (d) { return devTotalShops(d) === 0; });
+}
+
+function renderRisk(main){
+  ENT_ALIAS = null;
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '店铺防关联' }),
+    h('p', { text: '一台手机、一个号只服务一个开店主体；跨主体共用同一个号或同一台机，就是平台判定关联的直接证据' })
+  ]));
+
+  var multi = [], single = 0, idle = idleDevices();
+  state.devices.forEach(function (d) {
+    var e = devEntList(d);
+    if (e.length > 1) multi.push({ dev: d, ents: e });
+    else if (e.length === 1) single++;
+  });
+
+  var ph = allPhones();
+  var cross = [];
+  Object.keys(ph).forEach(function (p) {
+    var g = phoneShopGroups(p), ents = {}, cnt = 0;
+    g.forEach(function (x) {
+      x.items.forEach(function (it) {
+        ents[entKey(it.shop)] = 1;
+        cnt++;
+      });
+    });
+    if (Object.keys(ents).length > 1) cross.push({ p: p, ents: Object.keys(ents), cnt: cnt });
+  });
+  cross.sort(function (a, b) { return b.cnt - a.cnt; });
+
+  var noDev = state.shops.filter(function (s) { return normPhone(s.regPhone) && !deviceSlotsOf(s.regPhone).length; });
+  var noReg = state.shops.filter(function (s) { return !normPhone(s.regPhone); });
+  var noEnt = state.shops.filter(function (s) { return !(s.entityName || s.entity); });
+
+  var stats = h('div', { class: 'mini-stats' });
+  [
+    ['手机台数', state.devices.length, '台'],
+    ['一机多主体', multi.length, '台'],
+    ['跨主体共用号', cross.length, '个'],
+    ['闲置手机', idle.length, '台'],
+    ['无设备店铺', noDev.length, '家'],
+    ['未填主体', noEnt.length, '家']
+  ].forEach(function (x) {
+    var st = h('div', { class: 'mini-stat' });
+    st.appendChild(h('div', { class: 'mk', text: x[0] }));
+    st.appendChild(h('div', { class: 'mv' }, [String(x[1]), h('small', { text: x[2] })]));
+    stats.appendChild(st);
+  });
+  main.appendChild(stats);
+
+  /* 1. 一机多主体 */
+  var p1 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p1.appendChild(h('h3', { text: '① 一台手机跨了多个主体 · ' + multi.length + ' 台' }));
+  p1.appendChild(h('div', { class: 'hint', text: '同一台手机上的两张卡如果服务不同主体，等于把两个主体的设备指纹绑在一起。建议把其中一张卡换到同主体的手机，或整机只留一个主体。' }));
+  if (!multi.length) {
+    p1.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有一机多主体' }), '当前设备与主体是一一对应的']));
+  } else {
+    var t1 = h('table'), th1 = h('thead');
+    th1.appendChild(h('tr', null, ['手机', '卡1 · 号码', '卡1 服务主体', '卡2 · 号码', '卡2 服务主体', '涉及主体数'].map(function (x) { return h('th', { text: x }); })));
+    t1.appendChild(th1);
+    var tb1 = h('tbody');
+    multi.forEach(function (m) {
+      function cell(num) {
+        if (!normPhone(num)) return [h('span', { style: { color: '#8c97a8' }, text: '空卡槽' }), h('span', { style: { color: '#8c97a8' }, text: '—' })];
+        var ents = {};
+        phoneShopGroups(num).forEach(function (g) { g.items.forEach(function (it) { ents[entKey(it.shop)] = 1; }); });
+        return [h('span', { class: 'mono', text: num }), h('span', { style: { fontSize: '11.5px', color: '#465a7a' }, text: Object.keys(ents).join(' / ') || '未绑店' })];
+      }
+      var c1 = cell(m.dev.sim1), c2 = cell(m.dev.sim2);
+      tb1.appendChild(h('tr', null, [
+        h('td', { class: 'nw' }, h('div', { style: { fontWeight: '600' }, text: m.dev.name || '未命名' })),
+        h('td', null, c1[0]),
+        h('td', { style: { fontSize: '11.5px' } }, c1[1]),
+        h('td', null, c2[0]),
+        h('td', { style: { fontSize: '11.5px' } }, c2[1]),
+        h('td', { class: 'nw' }, h('span', { class: 'health bad', text: m.ents.length + ' 个' }))
+      ]));
+    });
+    t1.appendChild(tb1);
+    var w1 = h('div', { class: 'ptable' }); w1.appendChild(t1); p1.appendChild(w1);
+  }
+  main.appendChild(p1);
+
+  /* 2. 跨主体共用号 */
+  var p2 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p2.appendChild(h('h3', { text: '② 一个号注册了多个主体的店 · ' + cross.length + ' 个' }));
+  p2.appendChild(h('div', { class: 'hint', text: '平台侧看「注册手机号」是强关联字段。同一个号挂在两个以上主体名下，等于自己把关联关系递上去。建议按主体拆号，优先处理挂店最多的。' }));
+  if (!cross.length) {
+    p2.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有跨主体共用号' }), '每个号只服务一个主体']));
+  } else {
+    var t2 = h('table'), th2 = h('thead');
+    th2.appendChild(h('tr', null, ['号码', '号主', '挂店数', '涉及主体', '危险度'].map(function (x) { return h('th', { text: x }); })));
+    t2.appendChild(th2);
+    var tb2 = h('tbody');
+    cross.forEach(function (c) {
+      tb2.appendChild(h('tr', null, [
+        h('td', { class: 'nw mono', text: c.p }),
+        h('td', { text: phoneOwner(c.p) || '—' }),
+        h('td', { class: 'nw', text: c.cnt + ' 家' }),
+        h('td', { style: { fontSize: '11.5px' }, text: c.ents.join(' / ') }),
+        h('td', { class: 'nw' }, h('span', { class: c.cnt >= 5 ? 'health bad' : 'health warn', text: c.cnt >= 8 ? '极高' : (c.cnt >= 5 ? '高' : '中') }))
+      ]));
+    });
+    t2.appendChild(tb2);
+    var w2 = h('div', { class: 'ptable' }); w2.appendChild(t2); p2.appendChild(w2);
+  }
+  main.appendChild(p2);
+
+  /* 3. 无设备店铺 */
+  var p3 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p3.appendChild(h('h3', { text: '③ 注册号没装在任何手机上的店 · ' + noDev.length + ' 家' }));
+  p3.appendChild(h('div', { class: 'hint', text: '这些店的注册号不在你的卡表里，登录时收不到验证码，也查不到是哪个设备在操作。要么补一张卡，要么把注册号改成已有卡。' }));
+  if (!noDev.length) {
+    p3.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '全部都有对应设备' }), '没有悬空的注册号']));
+  } else {
+    var t3 = h('table'), th3 = h('thead');
+    th3.appendChild(h('tr', null, ['平台', '店铺', '主体', '注册号'].map(function (x) { return h('th', { text: x }); })));
+    t3.appendChild(th3);
+    var tb3 = h('tbody');
+    noDev.forEach(function (s) {
+      tb3.appendChild(h('tr', null, [
+        h('td', { class: 'nw' }, h('span', { class: 'chip ' + devPlatformClass(s.platform), text: s.platform })),
+        h('td', { text: s.name }),
+        h('td', { style: { fontSize: '11.5px' }, text: s.entityName || s.entity || '—' }),
+        h('td', { class: 'nw mono', text: s.regPhone })
+      ]));
+    });
+    t3.appendChild(tb3);
+    var w3 = h('div', { class: 'ptable' }); w3.appendChild(t3); p3.appendChild(w3);
+  }
+  main.appendChild(p3);
+
+  /* 4. 闲置手机 */
+  var p4 = h('div', { class: 'panel', style: { marginBottom: '12px' } });
+  p4.appendChild(h('h3', { text: '④ 闲置手机 · ' + idle.length + ' 台（两张卡都没绑店）' }));
+  p4.appendChild(h('div', { class: 'hint', text: '整机没有对应任何店铺，可以拿来开新店：一台机只登一个新店，配一张干净卡，不与其他店共用。' }));
+  if (!idle.length) {
+    p4.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有整台闲置的手机' }), '每台机至少有一张卡在服务店铺']));
+  } else {
+    var t4 = h('table'), th4 = h('thead');
+    th4.appendChild(h('tr', null, ['手机', '机型', '归属人', '卡1', '卡2'].map(function (x) { return h('th', { text: x }); })));
+    t4.appendChild(th4);
+    var tb4 = h('tbody');
+    idle.forEach(function (d) {
+      tb4.appendChild(h('tr', null, [
+        h('td', { class: 'nw', text: d.name || '未命名' }),
+        h('td', { text: d.brand || '—' }),
+        h('td', { text: d.owner || '—' }),
+        h('td', { class: 'nw mono', text: normPhone(d.sim1) ? (d.sim1 + (d.sim1Brand ? ' ' + d.sim1Brand : '')) : '空' }),
+        h('td', { class: 'nw mono', text: normPhone(d.sim2) ? (d.sim2 + (d.sim2Brand ? ' ' + d.sim2Brand : '')) : '空' })
+      ]));
+    });
+    t4.appendChild(tb4);
+    var w4 = h('div', { class: 'ptable' }); w4.appendChild(t4); p4.appendChild(w4);
+  }
+  main.appendChild(p4);
+
+  /* 5. 未填主体 / 未填注册号 */
+  var p5 = h('div', { class: 'panel' });
+  p5.appendChild(h('h3', { text: '⑤ 基础信息缺失 · 未填主体 ' + noEnt.length + ' 家 / 未填注册号 ' + noReg.length + ' 家' }));
+  p5.appendChild(h('div', { class: 'hint', text: '主体或注册号空着，就无法判断归属和关联，先在「店群」页补齐。' }));
+  var miss = noEnt.concat(noReg.filter(function (s) { return noEnt.indexOf(s) < 0; }));
+  if (!miss.length) {
+    p5.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '基础信息齐全' }), '主体和注册号都填好了']));
+  } else {
+    var t5 = h('table'), th5 = h('thead');
+    th5.appendChild(h('tr', null, ['平台', '店铺', '主体', '注册号', '缺什么'].map(function (x) { return h('th', { text: x }); })));
+    t5.appendChild(th5);
+    var tb5 = h('tbody');
+    miss.forEach(function (s) {
+      var lack = [];
+      if (!(s.entityName || s.entity)) lack.push('主体');
+      if (!normPhone(s.regPhone)) lack.push('注册号');
+      tb5.appendChild(h('tr', null, [
+        h('td', { class: 'nw' }, h('span', { class: 'chip ' + devPlatformClass(s.platform), text: s.platform })),
+        h('td', { text: s.name }),
+        h('td', { style: { fontSize: '11.5px' }, text: s.entityName || s.entity || '—' }),
+        h('td', { class: 'nw mono', text: normPhone(s.regPhone) || '—' }),
+        h('td', { class: 'nw' }, h('span', { class: 'health warn', text: lack.join('+') }))
+      ]));
+    });
+    t5.appendChild(tb5);
+    var w5 = h('div', { class: 'ptable' }); w5.appendChild(t5); p5.appendChild(w5);
+  }
+  main.appendChild(p5);
+
+  /* 6. 新店开卡配对 */
+  var freeCards = [];
+  state.devices.forEach(function (d) {
+    ['sim1', 'sim2'].forEach(function (k) {
+      var n = normPhone(d[k]);
+      if (n && phoneTotalShops(n) === 0) freeCards.push({ num: n, brand: d[k + 'Brand'] || '', dev: d });
+    });
+  });
+  var poolMachines = state.devices.filter(function (d) { return devTotalShops(d) === 0; });
+  var p6 = h('div', { class: 'panel' });
+  p6.appendChild(h('h3', { text: '⑥ 开新店可用组合 · 闲置手机 ' + poolMachines.length + ' 台 / 未绑店卡 ' + freeCards.length + ' 张' }));
+  p6.appendChild(h('div', { class: 'hint', text: '规则：一台机只登一个新店，一张卡只开一个主体；新店用的号不去登老店，老店的号不新增到这台机上。下面按「整机闲置优先」给出配对建议，主体一列需你确认后再填。' }));
+  if (!poolMachines.length && !freeCards.length) {
+    p6.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '暂时没有空闲资源' }), '开新店需要先补一台手机或一张新卡']));
+  } else {
+    var t6 = h('table'), th6 = h('thead');
+    th6.appendChild(h('tr', null, ['建议手机', '机型', '建议装入', '运营商', '建议用途'].map(function (x) { return h('th', { text: x }); })));
+    t6.appendChild(th6);
+    var tb6 = h('tbody');
+    var n6 = Math.max(poolMachines.length, freeCards.length);
+    for (var i = 0; i < n6; i++) {
+      var m = poolMachines[i], c = freeCards[i];
+      tb6.appendChild(h('tr', null, [
+        h('td', { class: 'nw', text: m ? (m.name || '未命名') : '（需补手机）' }),
+        h('td', { text: m ? (m.brand || '—') : '—' }),
+        h('td', { class: 'nw mono', text: c ? (c.num + (c.brand ? ' ' + c.brand : '')) : '（需补卡）' }),
+        h('td', { class: 'nw', text: c ? (c.brand || '—') : '—' }),
+        h('td', { style: { fontSize: '11.5px' }, text: '新店 1 家 · 主体待定' })
+      ]));
+    }
+    t6.appendChild(tb6);
+    var w6 = h('div', { class: 'ptable' }); w6.appendChild(t6); p6.appendChild(w6);
+  }
+  main.appendChild(p6);
+}
 
 /* SECTION: view tickets */
 var TICKET_TYPES = ['商品上架', '商品下架', '商品优化', '推广优化', '商品组图', '主图设计',
@@ -3549,7 +3823,7 @@ function renderDevices(main){
   tb.appendChild(q);
 
   var seg = h('div', { class: 'seg' });
-  [['card', '卡片'], ['table', '明细表'], ['assign', '填卡工具'], ['cap', '容量对照']].forEach(function (m) {
+  [['card', '卡片'], ['table', '明细表'], ['idle', '闲置手机'], ['assign', '填卡工具'], ['cap', '容量对照']].forEach(function (m) {
     var b = h('button', { class: devMode === m[0] ? 'on' : '', onclick: function () {
       devMode = m[0]; render();
     } }, m[1]);
@@ -3585,6 +3859,7 @@ function renderDevices(main){
   function draw(){
     host.textContent = '';
     if (devMode === 'assign') { drawAssign(); return; }
+    if (devMode === 'idle') { drawIdle(); return; }
     if (devMode === 'cap') { drawCap(); return; }
     var list = state.devices.filter(matchDev);
     if (devMode === 'card') drawCards(list); else drawTable(list);
@@ -3662,6 +3937,63 @@ function renderDevices(main){
     host.appendChild(wrap);
   }
 
+  /* 闲置手机：整机没绑店 / 只挂一张卡 */
+  function drawIdle(){
+    var full = [], half = [];
+    state.devices.forEach(function (d) {
+      var s1 = normPhone(d.sim1) ? phoneTotalShops(d.sim1) : 0;
+      var s2 = normPhone(d.sim2) ? phoneTotalShops(d.sim2) : 0;
+      var total = devTotalShops(d);
+      if (total === 0) full.push(d);
+      else if (s1 === 0 || s2 === 0) half.push(d);
+    });
+
+    var intro = h('div', { class: 'panel', style: { marginBottom: '11px' } });
+    intro.appendChild(h('h3', { text: '闲置手机 · 整机未用 ' + full.length + ' 台 / 半闲置 ' + half.length + ' 台' }));
+    intro.appendChild(h('div', { class: 'hint', text: '整机闲置＝两张卡都没有对应任何店铺，最适合拿去开新店（一台机只登一个新店）。半闲置＝只挂了一张卡，另一个卡槽可以补一张新卡。' }));
+    host.appendChild(intro);
+
+    function tableOf(list, title, tip){
+      var box = h('div', { class: 'panel', style: { marginBottom: '11px' } });
+      box.appendChild(h('h3', { text: title + ' · ' + list.length + ' 台' }));
+      if (tip) box.appendChild(h('div', { class: 'hint', text: tip }));
+      if (!list.length) {
+        box.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有' }), '这一类目前是空的']));
+        host.appendChild(box);
+        return;
+      }
+      var wrap = h('div', { class: 'ptable' });
+      var t = h('table');
+      var th = h('thead');
+      th.appendChild(h('tr', null, ['手机', '机型', '归属人', '状态', '卡1', '卡2', '操作'].map(function (x) { return h('th', { text: x }); })));
+      t.appendChild(th);
+      var tb = h('tbody');
+      list.forEach(function (d) {
+        function cell(n, b){
+          if (!normPhone(n)) return h('span', { style: { color: '#8c97a8' }, text: '空卡槽' });
+          var c = phoneTotalShops(n);
+          return h('span', { class: 'mono', text: n + (b ? ' ' + b : '') + (c ? '（' + c + ' 店）' : '（未绑店）'), style: { fontSize: '12px' } });
+        }
+        tb.appendChild(h('tr', null, [
+          h('td', { class: 'nw' }, h('div', { style: { fontWeight: '600' }, text: d.name || '未命名' })),
+          h('td', { text: d.brand || '—' }),
+          h('td', { text: d.owner || '—' }),
+          h('td', { class: 'nw' }, h('span', { class: 'chip gray', text: d.status || '在用' })),
+          h('td', { class: 'nw' }, cell(d.sim1, d.sim1Brand)),
+          h('td', { class: 'nw' }, cell(d.sim2, d.sim2Brand)),
+          h('td', { class: 'nw' }, h('button', { class: 'btn sm', onclick: function () { openDeviceEditor(d.id); } }, '编辑'))
+        ]));
+      });
+      t.appendChild(tb);
+      wrap.appendChild(t);
+      box.appendChild(wrap);
+      host.appendChild(box);
+    }
+
+    tableOf(full, '① 整机闲置', '推荐：开新店时一台机只登一个新店，配一张从来没注册过店铺的卡。');
+    tableOf(half, '② 半闲置（有一张卡未绑店）', '卡槽空着或卡没绑店，可以补一张新卡承接新店铺。');
+  }
+
   /* 容量对照：每个号码挂了多少店，哪个号用得最重 */
   function drawCap(){
     var all = allPhones();
@@ -3672,7 +4004,7 @@ function renderDevices(main){
       var slots = deviceSlotsOf(p).map(function (x) { return (x.dev.name || '手机') + '·' + x.slot; }).join(' / ');
       var plats = groups.map(function (g) { return g.platform + '×' + g.items.length; }).join('  ');
       var ents = {};
-      groups.forEach(function (g) { g.items.forEach(function (it) { var e = it.shop.entityName || it.shop.entity || '未填主体'; ents[e] = 1; }); });
+      groups.forEach(function (g) { g.items.forEach(function (it) { ents[entKey(it.shop)] = 1; }); });
       rows.push({ p: p, owner: phoneOwner(p), count: shopCount, slots: slots, plats: plats, groups: groups, entCount: Object.keys(ents).length, ents: Object.keys(ents) });
     });
     rows.sort(function (a, b) { return b.count - a.count; });
