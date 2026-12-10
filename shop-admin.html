@@ -2718,38 +2718,53 @@ function renderRisk(main){
   }
   main.appendChild(p5);
 
-  /* 6. 新店开卡配对 */
+  /* 6. 新店开卡配对（按号卡实际插在哪台手机来列，不按数量硬配） */
   var freeCards = [];
   state.devices.forEach(function (d) {
-    ['sim1', 'sim2'].forEach(function (k) {
-      var n = normPhone(d[k]);
-      if (n && phoneTotalShops(n) === 0) freeCards.push({ num: n, brand: d[k + 'Brand'] || '', dev: d });
+    [['sim1', '卡1'], ['sim2', '卡2']].forEach(function (kk) {
+      var n = normPhone(d[kk[0]]);
+      if (n && phoneTotalShops(n) === 0) freeCards.push({ num: n, brand: d[kk[0] + 'Brand'] || '', dev: d, slot: kk[1] });
     });
   });
-  var poolMachines = state.devices.filter(function (d) { return devTotalShops(d) === 0; });
+  var idleDevs = state.devices.filter(function (d) { return devTotalShops(d) === 0; });
+  var halfDevs = state.devices.filter(function (d) {
+    if (devTotalShops(d) === 0) return false;
+    var f = freeCards.filter(function (c) { return c.dev.id === d.id; });
+    return f.length > 0;
+  });
   var p6 = h('div', { class: 'panel' });
-  p6.appendChild(h('h3', { text: '⑥ 开新店可用组合 · 闲置手机 ' + poolMachines.length + ' 台 / 未绑店卡 ' + freeCards.length + ' 张' }));
-  p6.appendChild(h('div', { class: 'hint', text: '规则：一台机只登一个新店，一张卡只开一个主体；新店用的号不去登老店，老店的号不新增到这台机上。下面按「整机闲置优先」给出配对建议，主体一列需你确认后再填。' }));
-  if (!poolMachines.length && !freeCards.length) {
-    p6.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '暂时没有空闲资源' }), '开新店需要先补一台手机或一张新卡']));
+  p6.appendChild(h('h3', { text: '⑥ 开新店可用组合 · 整机空闲 ' + idleDevs.length + ' 台 / 半空 ' + halfDevs.length + ' 台 / 未绑店卡 ' + freeCards.length + ' 张' }));
+  p6.appendChild(h('div', { class: 'hint', text: '规则：一台机只登一个新店，一张卡只开一个主体。下面的号都已在机内，不用再买手机；「整机空闲」可以直接开新店，「半空机」另一张卡还在跑老店，新店只能占这个空闲卡槽，且该机不要再登别的老店。' }));
+  if (!freeCards.length) {
+    p6.appendChild(h('div', { class: 'empty' }, [h('strong', { text: '没有未绑店的号' }), '要开新店需先补一张新卡']));
   } else {
     var t6 = h('table'), th6 = h('thead');
-    th6.appendChild(h('tr', null, ['建议手机', '机型', '建议装入', '运营商', '建议用途'].map(function (x) { return h('th', { text: x }); })));
+    th6.appendChild(h('tr', null, ['号码', '运营商', '所在手机', '卡槽', '这台机其它卡', '可用方式'].map(function (x) { return h('th', { text: x }); })));
     t6.appendChild(th6);
     var tb6 = h('tbody');
-    var n6 = Math.max(poolMachines.length, freeCards.length);
-    for (var i = 0; i < n6; i++) {
-      var m = poolMachines[i], c = freeCards[i];
+    freeCards.forEach(function (c) {
+      var d = c.dev;
+      var whole = devTotalShops(d) === 0;
+      var otherKey = c.slot === '卡1' ? 'sim2' : 'sim1';
+      var otherNum = normPhone(d[otherKey]);
+      var otherTxt = otherNum ? (otherNum + '（' + phoneTotalShops(otherNum) + ' 家店）') : '空卡槽';
       tb6.appendChild(h('tr', null, [
-        h('td', { class: 'nw', text: m ? (m.name || '未命名') : '（需补手机）' }),
-        h('td', { text: m ? (m.brand || '—') : '—' }),
-        h('td', { class: 'nw mono', text: c ? (c.num + (c.brand ? ' ' + c.brand : '')) : '（需补卡）' }),
-        h('td', { class: 'nw', text: c ? (c.brand || '—') : '—' }),
-        h('td', { style: { fontSize: '11.5px' }, text: '新店 1 家 · 主体待定' })
+        h('td', { class: 'nw mono', text: c.num }),
+        h('td', { class: 'nw', text: c.brand || '—' }),
+        h('td', { class: 'nw', text: d.name || '未命名' }),
+        h('td', { class: 'nw', text: c.slot }),
+        h('td', { class: 'nw mono', style: { fontSize: '11.5px' }, text: otherTxt }),
+        h('td', null, h('span', { class: whole ? 'health ok' : 'health warn', text: whole ? '整机空闲，直接开 1 家新店' : '半空机，只用这张卡开 1 家新店' }))
       ]));
-    }
+    });
     t6.appendChild(tb6);
     var w6 = h('div', { class: 'ptable' }); w6.appendChild(t6); p6.appendChild(w6);
+  }
+  var noCardIdle = idleDevs.filter(function (d) {
+    return !freeCards.some(function (c) { return c.dev.id === d.id; });
+  });
+  if (noCardIdle.length) {
+    p6.appendChild(h('div', { class: 'hint', text: '另有机身空着但没卡：' + noCardIdle.map(function (d) { return d.name; }).join('、') + '（要开新店得给这些机补卡）' }));
   }
   main.appendChild(p6);
 }
