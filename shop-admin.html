@@ -2930,12 +2930,15 @@ function renderPlan(main){
   p3.appendChild(h('h3', { text: '③ 注册号/提现号属于别的主体的店 · ' + conflictCards.length + ' 个号' }));
   p3.appendChild(h('div', { class: 'hint', text: '只看注册号和提现号（子账号共用号属人员使用，风险次要）。这些店的号主导归属是另一个主体，防关联最该先处理：把店改挂到本主体自己的号上。' }));
   var rows3 = [];
-  var s3use = {};
+  var s3use = {}, s3seen = {};
   conflictCards.forEach(function (r) {
     state.shops.forEach(function (s) {
       var k = normPhone(r.num), owner = entKey(s);
       var hit = normPhone(s.regPhone) === k || normPhone(s.withdrawPhone) === k;
       if (!hit || owner === r.dom.entity) return;
+      var skey = (s.platform || '') + '::' + (s.name || '');
+      if (s3seen[skey]) return;
+      s3seen[skey] = 1;
       var pool = numRows.filter(function (x) { return x.dom.entity === owner && x !== r && !x.locked; })
         .sort(function (a, b) { return a.shops - b.shops; });
       var sug;
