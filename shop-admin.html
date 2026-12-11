@@ -1511,13 +1511,23 @@ function shopLastEditMap(){
   __lastEditCache = { sig: sig, map: m };
   return m;
 }
-function lastEditChip(s){
+function lastEditChip(s, compact){
   var l = shopLastEditMap()[s.id];
   if (!l) return null;
   var short = String(l.t).slice(5, 16);
+  var tip = '最后编辑 ' + l.t + ' · ' + (l.user || '') + ' · ' + (l.act || '') + (l.detail ? ' · ' + l.detail : '');
+  if (compact) {
+    return h('span', {
+      style: { fontSize: '10px', color: '#9aa5b5', marginLeft: 'auto', flex: '0 0 auto', whiteSpace: 'nowrap' },
+      title: tip
+    }, [
+      h('span', { text: '✎ ' }),
+      h('span', { class: 'mono', text: short })
+    ]);
+  }
   return h('span', {
     class: 'chip gray', style: { fontSize: '11px' },
-    title: '最后编辑 ' + l.t + ' · ' + (l.user || '') + ' · ' + (l.act || '') + (l.detail ? ' · ' + l.detail : '')
+    title: tip
   }, [
     h('span', { style: { color: '#8c97a8' }, text: '编辑 ' }),
     h('span', { class: 'mono', text: short })
@@ -2206,15 +2216,14 @@ function renderShops(main){
     cb.addEventListener('change', function () { shopSel[s.id] = this.checked; updateBatch(); });
     hd.appendChild(cb);
     if (showPlatform) hd.appendChild(h('span', { class: 'chip ' + platformClass(s.platform), text: s.platform || '—' }));
-    hd.appendChild(h('span', { class: 'ms-nm', text: s.name || '(未命名)' }));
+    hd.appendChild(h('span', { class: 'ms-nm', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 auto' }, title: s.name || '', text: s.name || '(未命名)' }));
+    var lecHd = lastEditChip(s, true);
+    if (lecHd) { lecHd.style.marginLeft = 'auto'; hd.appendChild(lecHd); }
     box.appendChild(hd);
 
     if (s.regPhone) box.appendChild(h('div', { class: 'ms-row mono', text: '注册 ' + s.regPhone }));
     if (s.withdrawPhone) box.appendChild(h('div', { class: 'ms-row mono', text: '提现 ' + s.withdrawPhone }));
     box.appendChild(h('div', { class: 'ms-row', text: '子账号 ' + ((s.accounts || []).length) + ' 个' }));
-
-    var lec1 = lastEditChip(s);
-    if (lec1) box.appendChild(h('div', { class: 'ms-row', style: { marginTop: '2px' } }, [lec1]));
 
     /* 运营信息 */
     var opRow = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' } });
