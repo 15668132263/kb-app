@@ -1140,7 +1140,7 @@ function buildCloudPayload(){
   cfgRows.push([String(cfg.year), String(cfg.startMonth), String(cfg.vatRate), String(cfg.surRate), String(cfg.threshold), String(cfg.seats || 10), '']);
   var logRows = [COLS.logs.slice()];
   (state.logs || []).forEach(function (l) {
-    logRows.push([l.t || '', l.act || '', l.kind || '', l.label || '', l.detail || '', l.user || '']);
+    logRows.push([l.t || '', l.act || '', l.kind || '', l.label || '', l.detail || '', l.user || '', l.ref || '']);
   });
   return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows, sales: saleRows, taxCfg: cfgRows, logs: logRows };
 }
@@ -1286,7 +1286,7 @@ function applyCloudData(d){
   state.logs = (rowsToObjects('logs', d.logs || [])).map(function (o) {
     return {
       id: uid(), t: o['时间'] || '', act: o['动作'] || '', kind: o['对象类型'] || '',
-      label: o['对象'] || '', detail: o['变更内容'] || '', user: o['操作人'] || ''
+      label: o['对象'] || '', detail: o['变更内容'] || '', user: o['操作人'] || '', ref: o['关联ID'] || ''
     };
   });
   lastSnap = null;
@@ -1364,7 +1364,7 @@ var COLS = {
   records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注'],
   sales: ['季度','主体','平台','店铺名称','月份','交易收入','退款','退款退优惠券','扣款','实际交易额','备注'],
   taxCfg: ['年份','季度起始月份','增值税征收率','附加税率','季度免税额度','坐席数','备注'],
-  logs: ['时间','动作','对象类型','对象','变更内容','操作人']
+  logs: ['时间','动作','对象类型','对象','变更内容','操作人','关联ID']
 };
 
 function loadState(){
@@ -1394,9 +1394,9 @@ function nowStamp(){
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
     pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
 }
-function logPush(act, kind, label, detail){
+function logPush(act, kind, label, detail, ref){
   state.logs = state.logs || [];
-  state.logs.push({ id: uid(), t: nowStamp(), act: act, kind: kind, label: label || '', detail: detail || '', user: logUser() });
+  state.logs.push({ id: uid(), t: nowStamp(), act: act, kind: kind, label: label || '', detail: detail || '', user: logUser(), ref: ref || '' });
   if (state.logs.length > LOG_MAX) state.logs = state.logs.slice(state.logs.length - LOG_MAX);
 }
 /* 手动记一条（用于导出、同步、登录这类不改数据表却能留痕的动作） */
@@ -1470,11 +1470,11 @@ function snapDiff(before, after){
   after.forEach(function (x) { if (A[x.key] && A[x.key].sig !== x.sig) changed.push([A[x.key], x]); });
   removed.forEach(function (x) {
     if (x.parent && removedKeys[x.parent]) return;
-    logPush('删除', x.kind, x.label, '');
+    logPush('删除', x.kind, x.label, '', x.parent || x.key);
   });
   added.forEach(function (x) {
     if (x.parent && addedKeys[x.parent]) return;
-    logPush('新增', x.kind, x.label, '');
+    logPush('新增', x.kind, x.label, '', x.parent || x.key);
   });
   changed.forEach(function (pair) {
     var b = pair[0].vals, a = pair[1].vals, map = LOG_FIELDS[pair[1].kindEn] || {}, parts = [];
@@ -1484,8 +1484,44 @@ function snapDiff(before, after){
     });
     if (!parts.length) return;
     var more = parts.length > 3 ? '　等 ' + parts.length + ' 项' : '';
-    logPush('修改', pair[1].kind, pair[1].label, parts.slice(0, 3).join('；') + more);
+    logPush('修改', pair[1].kind, pair[1].label, parts.slice(0, 3).join('；') + more, pair[1].parent || pair[1].key);
   });
+}
+/* 每台店铺最后一次改动时间（来源：操作日志，子账号改动算到所属店铺） */
+var __lastEditCache = { sig: '', map: {} };
+function shopLastEditMap(){
+  var sig = (state.logs || []).length + '|' + ((state.logs && state.logs.length) ? state.logs[state.logs.length - 1].t : '');
+  if (__lastEditCache.sig === sig) return __lastEditCache.map;
+  var m = {};
+  (state.logs || []).forEach(function (l) {
+    if (!l.ref || l.ref.indexOf('shop:') !== 0) return;
+    var id = l.ref.slice(5);
+    if (!m[id] || String(l.t) > String(m[id].t)) m[id] = l;
+  });
+  /* 老日志没有 ref，用「平台·店铺名」兜底匹配 */
+  (state.shops || []).forEach(function (s) {
+    if (m[s.id]) return;
+    var label = (s.platform || '') + '·' + (s.name || '');
+    for (var i = (state.logs || []).length - 1; i >= 0; i--) {
+      var l = state.logs[i];
+      if (l.kind !== '店铺' || l.ref) continue;
+      if (l.label === label) { m[s.id] = l; break; }
+    }
+  });
+  __lastEditCache = { sig: sig, map: m };
+  return m;
+}
+function lastEditChip(s){
+  var l = shopLastEditMap()[s.id];
+  if (!l) return null;
+  var short = String(l.t).slice(5, 16);
+  return h('span', {
+    class: 'chip gray', style: { fontSize: '11px' },
+    title: '最后编辑 ' + l.t + ' · ' + (l.user || '') + ' · ' + (l.act || '') + (l.detail ? ' · ' + l.detail : '')
+  }, [
+    h('span', { style: { color: '#8c97a8' }, text: '编辑 ' }),
+    h('span', { class: 'mono', text: short })
+  ]);
 }
 function saveState(){
   state.updatedAt = todayText();
@@ -2177,6 +2213,9 @@ function renderShops(main){
     if (s.withdrawPhone) box.appendChild(h('div', { class: 'ms-row mono', text: '提现 ' + s.withdrawPhone }));
     box.appendChild(h('div', { class: 'ms-row', text: '子账号 ' + ((s.accounts || []).length) + ' 个' }));
 
+    var lec1 = lastEditChip(s);
+    if (lec1) box.appendChild(h('div', { class: 'ms-row', style: { marginTop: '2px' } }, [lec1]));
+
     /* 运营信息 */
     var opRow = h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '3px' } });
     var opTxt = s.opStatus || '正常经营';
@@ -2344,9 +2383,12 @@ function shopCard(s){
   var accs = s.accounts || [];
   var card = h('div', { class: 'shop-card' });
 
+  var lec = lastEditChip(s);
+  if (lec) lec.style.marginLeft = 'auto';
   card.appendChild(h('div', { class: 'row1' }, [
     h('span', { class: 'chip ' + platformClass(s.platform), text: s.platform || '未填平台' }),
-    h('h3', { class: 'name', text: s.name || '(未命名店铺)' })
+    h('h3', { class: 'name', text: s.name || '(未命名店铺)' }),
+    lec
   ]));
   card.appendChild(h('div', { class: 'entity', text: s.entityName || s.entity || '未填主体' }));
 
