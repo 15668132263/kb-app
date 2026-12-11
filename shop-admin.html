@@ -456,7 +456,7 @@ body{background:radial-gradient(1200px 500px at 50% -220px,#e8efff 0%,rgba(232,2
       <div class="topbar-right">
         <div class="gs">
           <span class="ico">⌕</span>
-          <input id="gsInput" type="text" autocomplete="off" placeholder="搜店铺 / 子账号 / 号码 / 工单…（按 /）">
+          <input id="gsInput" type="text" autocomplete="off" placeholder="搜店铺 / 子账号 / 手机号或尾号4位 / 工单…（按 /）">
           <div class="gs-panel" id="gsPanel"></div>
         </div>
         <button class="btn sm" id="undoBtn" title="撤销上一步改动" onclick="undoLast()" disabled>撤销</button>
@@ -815,6 +815,21 @@ function todayText(){
   var d = new Date();
   return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
+/* 通用表格：任意页签都能用（不依赖各页内部的局部 tbl） */
+function ptable(heads, rows){
+  var w = h('div', { class: 'ptable' }), t = h('table'), th = h('thead');
+  th.appendChild(h('tr', null, heads.map(function (x) { return h('th', { text: x }); })));
+  t.appendChild(th);
+  var tb = h('tbody');
+  rows.forEach(function (cells) {
+    tb.appendChild(h('tr', null, cells.map(function (c) {
+      return (c && c.nodeType) ? h('td', null, c) : h('td', { text: c === undefined || c === null ? '' : String(c) });
+    })));
+  });
+  t.appendChild(tb);
+  w.appendChild(t);
+  return w;
+}
 /* CSV 下载：二维数组 -> 带 BOM 的 csv（Excel 直接双击不乱码） */
 function downloadCsv(rows, filename){
   var csv = '\ufeff' + rows.map(function (r) {
@@ -983,7 +998,11 @@ function seedState(){
       { id: uid(), name: '手机 1', brand: '', sim1: '', sim2: '', note: '点右上角编辑，把两张卡的号码填进卡槽' },
       { id: uid(), name: '手机 2', brand: '', sim1: '', sim2: '', note: '' }
     ],
-    phoneMeta: {}
+    tickets: [],
+    reminders: [],
+    records: [],
+    phoneMeta: {},
+    logs: []
   };
 }
 
@@ -1119,7 +1138,11 @@ function buildCloudPayload(){
   var cfgRows = [COLS.taxCfg.slice()];
   var cfg = taxConfig();
   cfgRows.push([String(cfg.year), String(cfg.startMonth), String(cfg.vatRate), String(cfg.surRate), String(cfg.threshold), String(cfg.seats || 10), '']);
-  return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows, sales: saleRows, taxCfg: cfgRows };
+  var logRows = [COLS.logs.slice()];
+  (state.logs || []).forEach(function (l) {
+    logRows.push([l.t || '', l.act || '', l.kind || '', l.label || '', l.detail || '', l.user || '']);
+  });
+  return { shops: shopRows, accounts: accRows, devices: devRows, tickets: tkRows, reminders: remRows, records: recRows, sales: saleRows, taxCfg: cfgRows, logs: logRows };
 }
 function depotSlots(shop){
   var out = [];
@@ -1260,6 +1283,14 @@ function applyCloudData(d){
 
   state.accounts = [];
   state.phoneMeta = state.phoneMeta || {};
+  state.logs = (rowsToObjects('logs', d.logs || [])).map(function (o) {
+    return {
+      id: uid(), t: o['时间'] || '', act: o['动作'] || '', kind: o['对象类型'] || '',
+      label: o['对象'] || '', detail: o['变更内容'] || '', user: o['操作人'] || ''
+    };
+  });
+  lastSnap = null;
+  try { lastSnap = snapItems(); } catch (e) { try { window.__snapErr = e.message + ' | ' + e.stack; } catch (x) {} }
 }
 
 /* 云端服务地址：双击 html 打开时也能连上本地同步服务 */
@@ -1332,7 +1363,8 @@ var COLS = {
   reminders: ['提醒事项','平台','店铺名称','类别','到期日期','提前天数','负责人','状态','备注'],
   records: ['日期','平台','店铺名称','销售额','订单数','退款额','退款单数','推广费','快递费','其他成本','备注'],
   sales: ['季度','主体','平台','店铺名称','月份','交易收入','退款','退款退优惠券','扣款','实际交易额','备注'],
-  taxCfg: ['年份','季度起始月份','增值税征收率','附加税率','季度免税额度','坐席数','备注']
+  taxCfg: ['年份','季度起始月份','增值税征收率','附加税率','季度免税额度','坐席数','备注'],
+  logs: ['时间','动作','对象类型','对象','变更内容','操作人']
 };
 
 function loadState(){
@@ -1345,13 +1377,123 @@ function loadState(){
     if (!Array.isArray(obj.sales)) obj.sales = [];
     if (!obj.taxCfg || typeof obj.taxCfg !== 'object') obj.taxCfg = defaultTaxCfg();
     if (!obj.phoneMeta || typeof obj.phoneMeta !== 'object') obj.phoneMeta = {};
+    if (!Array.isArray(obj.logs)) obj.logs = [];
     return obj;
   } catch (e) {
     return seedState();
   }
 }
+/* SECTION: 操作日志（快照比对，任何改动都会留痕） */
+var LOG_MAX = 800;
+var lastSnap = null;
+function logUser(){
+  try { return localStorage.getItem('SA_USER') || '管理员'; } catch (e) { return '管理员'; }
+}
+function nowStamp(){
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+    pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+function logPush(act, kind, label, detail){
+  state.logs = state.logs || [];
+  state.logs.push({ id: uid(), t: nowStamp(), act: act, kind: kind, label: label || '', detail: detail || '', user: logUser() });
+  if (state.logs.length > LOG_MAX) state.logs = state.logs.slice(state.logs.length - LOG_MAX);
+}
+/* 手动记一条（用于导出、同步、登录这类不改数据表却能留痕的动作） */
+function logAct(act, kind, label, detail){ logPush(act, kind, label, detail); }
+var LOG_FIELDS = {
+  shop: { name: '店铺名称', platform: '平台', entityName: '主体', regPhone: '注册号', withdrawPhone: '提现号',
+    idNo: '证件号', bankCard: '银行卡', email: '邮箱', alipay: '支付宝', workstation: '工位',
+    note: '备注', opStatus: '运营状态', category: '主营类目', openDate: '开店时间', shopId: '店铺ID' },
+  acc: { name: '子账号', phone: '手机号', holder: '号主', realName: '实名', seat: '坐席', email: '邮箱', note: '备注' },
+  dev: { name: '手机名称', brand: '机型', sim1: '卡1', sim2: '卡2', owner: '归属人', status: '状态', note: '备注',
+    sim1Plan: '卡1套餐', sim1Fee: '卡1月租', sim1Extra: '卡1副卡宽带',
+    sim2Plan: '卡2套餐', sim2Fee: '卡2月租', sim2Extra: '卡2副卡宽带' },
+  tk: { title: '标题', status: '状态', owner: '负责人', priority: '优先级', type: '类型', desc: '说明' },
+  rem: { title: '提醒事项', dueDate: '到期日期', status: '状态', owner: '负责人' },
+  rec: { date: '日期', sales: '销售额', orders: '订单数', refund: '退款额', note: '备注' },
+  sale: { sales: '交易收入', refund: '退款', month: '月份', entity: '主体', note: '备注' }
+};
+function snapSig(o, keys){
+  return keys.map(function (k) { return (o[k] === undefined || o[k] === null) ? '' : String(o[k]); }).join('\u0001');
+}
+/* 把字段值复制成字符串快照：必须复制，不能存对象引用，否则比对时两边看到的是同一份新值 */
+function snapVals(o, keys){
+  var v = {};
+  keys.forEach(function (k) { v[k] = (o[k] === undefined || o[k] === null) ? '' : String(o[k]); });
+  return v;
+}
+function snapItems(){
+  var out = [];
+  function add(key, kindEn, kind, label, o, parent){
+    var keys = Object.keys(LOG_FIELDS[kindEn]);
+    out.push({ key: key, parent: parent || '', kindEn: kindEn, kind: kind, label: label,
+      sig: snapSig(o, keys), vals: snapVals(o, keys) });
+  }
+  (state.shops || []).forEach(function (s) {
+    var sk = 'shop:' + s.id;
+    add(sk, 'shop', '店铺', (s.platform || '') + '·' + (s.name || '未命名店铺'), s);
+    (s.accounts || []).forEach(function (a) {
+      add('acc:' + a.id, 'acc', '子账号',
+        (a.name || '未命名子账号') + '（' + (s.platform || '') + '·' + (s.name || '') + '）', a, sk);
+    });
+  });
+  (state.devices || []).forEach(function (d) {
+    add('dev:' + d.id, 'dev', '手机', d.name || '未命名手机', d);
+  });
+  (state.tickets || []).forEach(function (t) {
+    add('tk:' + t.id, 'tk', '工单', (t.no ? t.no + ' ' : '') + (t.title || '无标题'), t);
+  });
+  (state.reminders || []).forEach(function (r) {
+    add('rem:' + r.id, 'rem', '提醒', (r.shopName ? r.shopName + '·' : '') + (r.title || ''), r);
+  });
+  (state.records || []).forEach(function (r) {
+    add('rec:' + r.id, 'rec', '台账', (r.date || '') + ' ' + (r.platform || '') + '·' + (r.shopName || ''), r);
+  });
+  (state.sales || []).forEach(function (r) {
+    add('sale:' + r.id, 'sale', '销售额', (r.quarter || '') + ' ' + (r.platform || '') + '·' + (r.shopName || ''), r);
+  });
+  return out;
+}
+function shortVal(v){
+  var s = (v === undefined || v === null) ? '' : String(v);
+  if (s.length > 34) s = s.slice(0, 34) + '…';
+  return s || '（空）';
+}
+function snapDiff(before, after){
+  var A = {}, B = {}, removedKeys = {}, addedKeys = {};
+  before.forEach(function (x) { A[x.key] = x; });
+  after.forEach(function (x) { B[x.key] = x; });
+  var added = [], removed = [], changed = [];
+  after.forEach(function (x) { if (!A[x.key]) { added.push(x); addedKeys[x.key] = 1; } });
+  before.forEach(function (x) { if (!B[x.key]) { removed.push(x); removedKeys[x.key] = 1; } });
+  after.forEach(function (x) { if (A[x.key] && A[x.key].sig !== x.sig) changed.push([A[x.key], x]); });
+  removed.forEach(function (x) {
+    if (x.parent && removedKeys[x.parent]) return;
+    logPush('删除', x.kind, x.label, '');
+  });
+  added.forEach(function (x) {
+    if (x.parent && addedKeys[x.parent]) return;
+    logPush('新增', x.kind, x.label, '');
+  });
+  changed.forEach(function (pair) {
+    var b = pair[0].vals, a = pair[1].vals, map = LOG_FIELDS[pair[1].kindEn] || {}, parts = [];
+    Object.keys(map).forEach(function (k) {
+      var bv = b[k] === undefined ? '' : b[k], av = a[k] === undefined ? '' : a[k];
+      if (bv !== av) parts.push(map[k] + '：' + shortVal(bv) + ' → ' + shortVal(av));
+    });
+    if (!parts.length) return;
+    var more = parts.length > 3 ? '　等 ' + parts.length + ' 项' : '';
+    logPush('修改', pair[1].kind, pair[1].label, parts.slice(0, 3).join('；') + more);
+  });
+}
 function saveState(){
   state.updatedAt = todayText();
+  try {
+    var after = snapItems();
+    if (lastSnap) snapDiff(lastSnap, after);
+    lastSnap = after;
+  } catch (e) {}
   try {
     localStorage.setItem(LS_KEY, JSON.stringify(state));
   } catch (e) {}
@@ -1606,12 +1748,15 @@ var VIEWS = [
   { id: 'risk', label: '防关联' },
   { id: 'plan', label: '分配建议' },
   { id: 'phones', label: '号码台账' },
-  { id: 'backup', label: '备份与导出' }
+  { id: 'log', label: '操作日志' },
+  { id: 'backup', label: '备份与导出' },
+  { id: 'phonefile', label: '号码档案', hidden: true }
 ];
 function renderTabs(){
   var box = document.getElementById('tabs');
   box.textContent = '';
   VIEWS.forEach(function (v) {
+    if (v.hidden) return;
     box.appendChild(h('button', {
       class: 'tab' + (view === v.id ? ' active' : ''),
       onclick: function () { switchView(v.id); }
@@ -1653,6 +1798,8 @@ function render(){
   else if (view === 'risk') renderRisk(main);
   else if (view === 'plan') renderPlan(main);
   else if (view === 'phones') renderPhones(main);
+  else if (view === 'log') renderLog(main);
+  else if (view === 'phonefile') renderPhoneFile(main);
   else if (view === 'backup') renderBackup(main);
   try { maskSensitive(); } catch (e) {}
   try { updateUndoBtn(); } catch (e) {}
@@ -4590,7 +4737,7 @@ function renderPhones(main){
   main.appendChild(stats);
 
   var tb = h('div', { class: 'toolbar' });
-  var q = h('input', { type: 'search', class: 'grow', placeholder: '输入号码、姓名或店铺名反查…', value: filters.phoneQ });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '输号码、尾号后四位、姓名或店铺名反查…', value: filters.phoneQ });
   q.addEventListener('input', function () { filters.phoneQ = this.value; paint(); });
   tb.appendChild(q);
 
@@ -4644,6 +4791,7 @@ function renderPhones(main){
     box.appendChild(tags);
 
     box.appendChild(h('div', { class: 'ms-act' }, [
+      h('button', { class: 'btn sm', onclick: function () { openPhoneFile(p); } }, '档案'),
       h('button', { class: 'btn sm', onclick: function () { openPhoneMeta(p); } }, '备注')
     ]));
     return box;
@@ -4658,6 +4806,8 @@ function renderPhones(main){
       if (phoneIssueFilter === 'heavy' && phoneTotalShops(p) < 5) return false;
       if (phoneIssueFilter === 'nosh' && phoneTotalShops(p) > 0) return false;
       if (!k) return true;
+      var kd = k.replace(/\D/g, '');
+      if (kd.length >= 3 && /^[\d\s\-]+$/.test(k) && phoneNumMatch(p, kd)) return true;
       var hay = p + ' ' + (phoneOwner(p) || '');
       o.shops.forEach(function (s) { hay += ' ' + s.name + ' ' + s.platform + ' ' + (s.entityName || ''); });
       o.accounts.forEach(function (x) { hay += ' ' + x.shop.name + ' ' + x.acc.name + ' ' + (x.acc.holder || ''); });
@@ -6320,6 +6470,24 @@ function gsRender(q){
   if (!q) { panel.className = 'gs-panel'; panel.textContent = ''; return; }
   var words = q.split(/\s+/);
   if (!GS_LIST.length) buildSearchIndex();
+  /* 号码速查：纯数字（可带空格或横杠）按尾号 4 位 / 前缀+尾号 4 位匹配 */
+  var digits = (q.match(/\d/g) || []).join('');
+  var numMode = digits.length >= 3 && /^[\d\s\-]+$/.test(q);
+  var phoneHits = [];
+  if (numMode) {
+    var pool = {}, seenP = {};
+    Object.keys(allPhones()).forEach(function (p) { pool[p] = 1; });
+    (state.shops || []).forEach(function (s) { var w = normPhone(s.withdrawPhone); if (w) pool[w] = 1; });
+    (state.devices || []).forEach(function (d) {
+      var a = normPhone(d.sim1), b = normPhone(d.sim2);
+      if (a) pool[a] = 1;
+      if (b) pool[b] = 1;
+    });
+    Object.keys(pool).forEach(function (p) {
+      if (phoneNumMatch(p, digits) && !seenP[p]) { seenP[p] = 1; phoneHits.push(p); }
+    });
+    phoneHits.sort(function (a, b) { return phoneTotalShops(b) - phoneTotalShops(a); });
+  }
   var hit = [];
   for (var i = 0; i < GS_LIST.length && hit.length < 40; i++) {
     var it = GS_LIST[i], ok = true;
@@ -6329,14 +6497,31 @@ function gsRender(q){
     if (ok) hit.push(it);
   }
   panel.textContent = '';
-  if (!hit.length) {
+  if (!hit.length && !phoneHits.length) {
     panel.appendChild(h('div', { class: 'gs-empty', text: '没找到「' + q + '」' }));
     panel.className = 'gs-panel on';
     return;
   }
   GS_ON = 0;
+  if (phoneHits.length) {
+    panel.appendChild(h('div', { class: 'gs-empty', text: '号码速查（尾号/前缀匹配）：点一条看这个号的全部档案' }));
+    phoneHits.slice(0, 8).forEach(function (p) {
+      var sl = deviceSlotsOf(p);
+      var sub = (sl.length ? sl.map(function (x) { return (x.dev.name || '未命名') + '·' + x.slot; }).join(' / ') : '未装卡') +
+        ' · 挂 ' + phoneTotalShops(p) + ' 家店 · ' + (carrierOf(p) || '未知运营商');
+      var row = h('div', { class: 'gs-row' }, [
+        h('span', { class: 'gs-tp ph', text: '号码' }),
+        h('div', { style: { minWidth: '0', flex: '1 1 auto' } }, [
+          h('div', { style: { fontSize: '12.5px', fontWeight: '600', letterSpacing: '1px' }, text: p }),
+          h('div', { style: { fontSize: '11px', color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, text: sub })
+        ])
+      ]);
+      row.addEventListener('click', function () { gsClose(); openPhoneFile(p); });
+      panel.appendChild(row);
+    });
+  }
   hit.slice(0, 14).forEach(function (it, idx) {
-    var row = h('div', { class: 'gs-row' + (idx === 0 ? ' on' : '') }, [
+    var row = h('div', { class: 'gs-row' + (!phoneHits.length && idx === 0 ? ' on' : '') }, [
       h('span', { class: 'gs-tp ' + it.tp, text: it.tpName }),
       h('div', { style: { minWidth: '0', flex: '1 1 auto' } }, [
         h('div', { style: { fontSize: '12.5px', fontWeight: '600', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, text: it.title }),
@@ -6348,6 +6533,12 @@ function gsRender(q){
   });
   if (hit.length > 14) panel.appendChild(h('div', { class: 'gs-empty', text: '还有 ' + (hit.length - 14) + ' 条，输入更准确的关键词再试' }));
   panel.className = 'gs-panel on';
+}
+function gsClose(){
+  var panel = document.getElementById('gsPanel');
+  var input = document.getElementById('gsInput');
+  if (panel) { panel.className = 'gs-panel'; panel.textContent = ''; }
+  if (input) input.value = '';
 }
 function gsOpen(it){
   var panel = document.getElementById('gsPanel');
@@ -6417,6 +6608,278 @@ function initEnhance(){
   initShortcuts();
 }
 
+/* SECTION: 号码档案（手机尾号 / 前缀+尾号 一搜到底） */
+var viewPhone = '';
+function carrierOf(num){
+  var p = normPhone(num), slots = deviceSlotsOf(p);
+  for (var i = 0; i < slots.length; i++) {
+    var d = slots[i].dev;
+    var b = slots[i].slot === '卡1' ? d.sim1Brand : d.sim2Brand;
+    if (b) return b;
+  }
+  var M = { '152':'移动','150':'移动','187':'移动','178':'移动','134':'移动','135':'移动','136':'移动','137':'移动','138':'移动','139':'移动',
+    '147':'移动','158':'移动','159':'移动','182':'移动','183':'移动','184':'移动','198':'移动','195':'移动',
+    '166':'联通','156':'联通','130':'联通','132':'联通','155':'联通','167':'联通','176':'联通','185':'联通','186':'联通','196':'联通',
+    '133':'电信','193':'电信','199':'电信','180':'电信','181':'电信','189':'电信','177':'电信','153':'电信','191':'电信','192':'广电' };
+  return M[p.slice(0, 3)] || '';
+}
+function phoneNumMatch(num, digits){
+  var p = normPhone(num), d = (digits || '').replace(/\D/g, '');
+  if (!p || !d) return false;
+  if (d.length <= 4) return p.slice(-d.length) === d;
+  if (p.indexOf(d) >= 0) return true;
+  if (d.length >= 7) return p.slice(0, 3) === d.slice(0, 3) && p.slice(-4) === d.slice(-4);
+  return false;
+}
+function openPhoneFile(num){
+  viewPhone = normPhone(num);
+  switchView('phonefile');
+}
+function renderPhoneFile(main){
+  var num = viewPhone || '';
+  var back = h('button', { class: 'btn sm', onclick: function () { switchView('phones'); } }, '← 返回号码台账');
+  if (!num) {
+    main.appendChild(h('div', { class: 'section-head' }, [h('h2', { text: '号码档案' }), h('p', { text: '在右上角搜索框输入手机尾号四位（或前三位+尾号四位），回车即可打开。' })]));
+    main.appendChild(back);
+    return;
+  }
+  var regShops = state.shops.filter(function (s) { return normPhone(s.regPhone) === num; });
+  var witShops = state.shops.filter(function (s) { return normPhone(s.withdrawPhone) === num; });
+  var accHits = [];
+  state.shops.forEach(function (s) { (s.accounts || []).forEach(function (a) { if (normPhone(a.phone) === num) accHits.push({ shop: s, acc: a }); }); });
+  var slots = deviceSlotsOf(num);
+  var meta = (state.phoneMeta || {})[num] || {};
+  var clean = !(regShops.length || witShops.length || accHits.length);
+  var ents = [];
+  regShops.concat(witShops).forEach(function (s) {
+    var e = s.entityName || s.entity || '未填主体';
+    if (ents.indexOf(e) < 0) ents.push(e);
+  });
+  var shopNames = {};
+  regShops.concat(witShops).forEach(function (s) { shopNames[s.name] = 1; });
+  accHits.forEach(function (x) { shopNames[x.shop.name] = 1; });
+  var relTickets = (state.tickets || []).filter(function (t) { return shopNames[t.shopName]; });
+  var relRem = (state.reminders || []).filter(function (r) { return shopNames[r.shopName]; });
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { class: 'msk', text: '号码档案 · ' + num }),
+    h('p', { text: '这个号绑了哪些店、哪些子账号、装在哪台机的哪个卡槽，一页看完' })
+  ]));
+  main.appendChild(h('div', { class: 'toolbar' }, [
+    back,
+    h('span', { class: 'mono msk', style: { fontSize: '20px', fontWeight: '800', letterSpacing: '2px' }, text: num }),
+    h('span', { class: 'health ' + (clean ? 'ok' : 'warn'), text: clean ? '干净号 · 可开新店' : '已被占用' }),
+    carrierOf(num) ? h('span', { class: 'chip gray', text: carrierOf(num) }) : null,
+    h('button', { class: 'btn sm', onclick: function () { copyText(num); toast('号码已复制', 'ok'); } }, '复制号码'),
+    h('button', { class: 'btn sm', onclick: function () { openPhoneMeta(num); } }, '改备注/号主')
+  ]));
+
+  var grid = h('div', { class: 'stat-grid' });
+  [['注册的店', regShops.length, '家'], ['提现的店', witShops.length, '家'], ['子账号', accHits.length, '个'],
+   ['涉及主体', ents.length, '个'], ['装机', slots.length, '处'], ['相关工单', relTickets.length, '条']].forEach(function (x) {
+    grid.appendChild(h('div', { class: 'stat' }, [h('div', { class: 'k', text: x[0] }), h('div', { class: 'v' }, [String(x[1]), h('small', { text: x[2] })])]));
+  });
+  main.appendChild(grid);
+
+  /* 装机情况 */
+  var pDev = h('div', { class: 'panel' });
+  pDev.appendChild(h('h3', { text: '① 这张卡装在哪台机' }));
+  if (!slots.length) {
+    pDev.appendChild(h('div', { class: 'hint', text: '目前没有任何手机的卡槽里是这个号 —— 要么是闲置卡，要么还没登记到「手机与卡」。' }));
+  } else {
+    pDev.appendChild(ptable(['手机', '卡槽', '机型', '归属人', '备注'], slots.map(function (x) {
+      return [x.dev.name || '未命名', x.slot, x.dev.brand || '—', x.dev.owner || '—', x.dev.note || '—'];
+    })));
+  }
+  if (meta.owner || meta.note) {
+    pDev.appendChild(h('div', { class: 'hint', text: '号码备注：' + [meta.owner ? '号主 ' + meta.owner : '', meta.note || ''].filter(Boolean).join(' · ') }));
+  }
+  main.appendChild(pDev);
+
+  /* 关联店铺 */
+  var pShop = h('div', { class: 'panel' });
+  var merged = {};
+  regShops.forEach(function (s) { merged[s.id] = { shop: s, reg: 1, wit: 0, accs: [] }; });
+  witShops.forEach(function (s) {
+    if (!merged[s.id]) merged[s.id] = { shop: s, reg: 0, wit: 0, accs: [] };
+    merged[s.id].wit = 1;
+  });
+  accHits.forEach(function (x) {
+    if (!merged[x.shop.id]) merged[x.shop.id] = { shop: x.shop, reg: 0, wit: 0, accs: [] };
+    merged[x.shop.id].accs.push(x.acc.name || '子账号');
+  });
+  var mrows = Object.keys(merged).map(function (k) { return merged[k]; });
+  pShop.appendChild(h('h3', { text: '② 关联店铺 · 共 ' + mrows.length + ' 家' }));
+  if (!mrows.length) {
+    pShop.appendChild(h('div', { class: 'hint', text: '这个号没挂在任何店铺上。' }));
+  } else {
+    pShop.appendChild(ptable(['平台', '店铺', '主体', '本号在这里的角色', '店铺注册号', '店铺提现号', '登录工位', '店铺备注', ''], mrows.map(function (m) {
+      var roles = [];
+      if (m.reg) roles.push('注册');
+      if (m.wit) roles.push('提现');
+      if (m.accs.length) roles.push('子账号 ' + m.accs.length + ' 个');
+      return [
+        h('span', { class: 'chip ' + devPlatformClass(m.shop.platform), text: m.shop.platform || '—' }),
+        m.shop.name || '—',
+        m.shop.entityName || '—',
+        h('span', { class: m.reg ? 'health ok' : 'health warn', text: roles.join(' / ') }),
+        h('span', { class: 'mono msk', text: m.shop.regPhone || '—' }),
+        h('span', { class: 'mono msk', text: m.shop.withdrawPhone || '—' }),
+        m.shop.workstation || '—',
+        m.shop.note || '—',
+        h('button', { class: 'btn sm', onclick: function () { openShopEditor(m.shop.id); } }, '打开')
+      ];
+    })));
+  }
+  main.appendChild(pShop);
+
+  /* 子账号明细 */
+  var pAcc = h('div', { class: 'panel' });
+  pAcc.appendChild(h('h3', { text: '③ 用这个号登录的子账号 · ' + accHits.length + ' 个' }));
+  if (!accHits.length) {
+    pAcc.appendChild(h('div', { class: 'hint', text: '没有子账号用这个号登录。' }));
+  } else {
+    pAcc.appendChild(ptable(['平台', '店铺', '子账号', '号主', '实名', '坐席', '备注'], accHits.map(function (x) {
+      return [x.shop.platform || '—', x.shop.name || '—', x.acc.name || '—', x.acc.holder || '—',
+        x.acc.realName || '—', x.acc.seat || '—', x.acc.note || '—'];
+    })));
+  }
+  main.appendChild(pAcc);
+
+  /* 相关工单 / 提醒 */
+  var pRel = h('div', { class: 'panel' });
+  pRel.appendChild(h('h3', { text: '④ 这些店的待办：工单 ' + relTickets.length + ' 条 · 提醒 ' + relRem.length + ' 条' }));
+  if (!relTickets.length && !relRem.length) {
+    pRel.appendChild(h('div', { class: 'hint', text: '没有跟这个号相关的工单或到期提醒。' }));
+  } else {
+    var rrows = relTickets.slice(0, 8).map(function (t) {
+      return [h('span', { class: 'chip gray', text: '工单' }), t.title || '—', t.shopName || '—', t.status || '—', t.owner || '—'];
+    }).concat(relRem.slice(0, 8).map(function (r) {
+      return [h('span', { class: 'chip gray', text: '提醒' }), r.title || '—', r.shopName || '—', r.dueDate || '—', r.owner || '—'];
+    }));
+    pRel.appendChild(ptable(['类型', '事项', '店铺', '状态/到期', '负责人'], rrows));
+  }
+  main.appendChild(pRel);
+
+  /* 结论 */
+  var pEnd = h('div', { class: 'panel' });
+  pEnd.appendChild(h('h3', { text: '⑤ 结论' }));
+  var verdict;
+  if (clean) {
+    if (!slots.length) verdict = '这个号从没在系统里出现过，而且还没装机 —— 办张卡插进空机就能开新店。';
+    else {
+      var busy = false;
+      slots.forEach(function (x) { if (totalShopsOfDev(x.dev) > 0) busy = true; });
+      verdict = busy ? '这个号本身干净，但同机另一张卡在跑老店，直接开店会把新店和那家店绑在同一台设备上，建议先腾出整机。'
+        : '这个号干净、机器也空着，可以开 1 家新店（一台机只开一家）。';
+    }
+    pEnd.appendChild(h('div', { class: 'hint', text: verdict }));
+  } else {
+    pEnd.appendChild(h('div', { class: 'hint', text: '这个号已经在 ' + (regShops.length + witShops.length + accHits.length) + ' 处被使用（注册/提现/子账号），不能再拿去开新店，否则平台会按手机号判定关联。' }));
+  }
+  main.appendChild(pEnd);
+}
+function totalShopsOfDev(d){
+  try { return devTotalShops(d); } catch (e) { return 0; }
+}
+
+/* SECTION: 操作日志 */
+var logQ = '', logKind = '', logAct = '';
+function renderLog(main){
+  var all = (state.logs || []).slice().reverse();
+  var today = nowStamp().slice(0, 10);
+  var todayN = all.filter(function (l) { return (l.t || '').slice(0, 10) === today; }).length;
+
+  main.appendChild(h('div', { class: 'section-head' }, [
+    h('h2', { text: '操作日志' }),
+    h('p', { text: '每次保存自动留痕：谁、什么时候、动了哪个对象的哪个字段。日志跟数据一起存云端，最多保留最近 800 条' })
+  ]));
+
+  var grid = h('div', { class: 'stat-grid' });
+  [['日志总数', all.length, '条'], ['今天', todayN, '条'],
+   ['本周', all.filter(function (l) {
+     var d = new Date((l.t || '').replace(/-/g, '/'));
+     return !isNaN(d.getTime()) && (Date.now() - d.getTime()) < 7 * 86400000;
+   }).length, '条'],
+   ['涉及改动对象', (function () { var s = {}; all.forEach(function (l) { s[l.kind] = 1; }); return Object.keys(s).length; })(), '类']
+  ].forEach(function (x) {
+    grid.appendChild(h('div', { class: 'stat' }, [h('div', { class: 'k', text: x[0] }), h('div', { class: 'v' }, [String(x[1]), h('small', { text: x[2] })])]));
+  });
+  main.appendChild(grid);
+
+  var tb = h('div', { class: 'toolbar' });
+  var q = h('input', { type: 'search', class: 'grow', placeholder: '搜操作人 / 对象 / 变更内容…', value: logQ });
+  q.addEventListener('input', function () { logQ = this.value; paint(); });
+  tb.appendChild(q);
+
+  var kSel = h('select', { style: { flex: '0 1 130px' } });
+  [['', '全部对象'], ['店铺', '店铺'], ['子账号', '子账号'], ['手机', '手机'], ['工单', '工单'], ['提醒', '提醒'], ['台账', '台账'], ['销售额', '销售额'], ['系统', '系统']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (logKind === x[0]) o.selected = true;
+    kSel.appendChild(o);
+  });
+  kSel.addEventListener('change', function () { logKind = this.value; paint(); });
+  tb.appendChild(kSel);
+
+  var aSel = h('select', { style: { flex: '0 1 120px' } });
+  [['', '全部动作'], ['新增', '新增'], ['修改', '修改'], ['删除', '删除'], ['导出', '导出'], ['同步', '同步'], ['恢复', '恢复']].forEach(function (x) {
+    var o = h('option', { value: x[0], text: x[1] });
+    if (logAct === x[0]) o.selected = true;
+    aSel.appendChild(o);
+  });
+  aSel.addEventListener('change', function () { logAct = this.value; paint(); });
+  tb.appendChild(aSel);
+
+  tb.appendChild(h('button', { class: 'btn', onclick: function () {
+    var rows = [['时间', '动作', '对象类型', '对象', '变更内容', '操作人']];
+    all.forEach(function (l) { rows.push([l.t || '', l.act || '', l.kind || '', l.label || '', l.detail || '', l.user || '']); });
+    downloadCsv(rows, '操作日志-' + stamp() + '.csv');
+    logPush('导出', '系统', '操作日志', '导出 ' + all.length + ' 条'); saveState();
+    toast('已导出 ' + all.length + ' 条日志', 'ok');
+  } }, '导出 CSV'));
+  tb.appendChild(h('button', { class: 'btn ghost-danger', onclick: function () {
+    if (!confirm('清空全部日志？只清日志，不动店铺和账号数据。')) return;
+    var n = (state.logs || []).length;
+    state.logs = [];
+    logPush('删除', '系统', '操作日志', '清空 ' + n + ' 条日志');
+    lastSnap = snapItems();
+    saveState(); render(); toast('日志已清空', 'ok');
+  } }, '清空日志'));
+  main.appendChild(tb);
+
+  var host = h('div');
+  main.appendChild(host);
+
+  function paint(){
+    host.textContent = '';
+    var k = (logQ || '').trim().toLowerCase();
+    var list = all.filter(function (l) {
+      if (logKind && l.kind !== logKind) return false;
+      if (logAct && l.act !== logAct) return false;
+      if (!k) return true;
+      return [l.label, l.detail, l.user, l.kind, l.act].join(' ').toLowerCase().indexOf(k) >= 0;
+    });
+    if (!list.length) {
+      host.appendChild(h('div', { class: 'hint', text: all.length ? '没有符合条件的日志。' : '还没有日志。你每改一次店铺、子账号、手机，这里会自动记一条。' }));
+      return;
+    }
+    var rows = list.slice(0, 300).map(function (l) {
+      var cls = l.act === '删除' ? 'bad' : (l.act === '新增' ? 'ok' : 'warn');
+      return [
+        h('span', { class: 'mono', style: { fontSize: '11.5px', color: '#6a7f9e' }, text: l.t || '' }),
+        h('span', { class: 'health ' + cls, text: l.act || '' }),
+        h('span', { class: 'chip gray', text: l.kind || '—' }),
+        l.label || '—',
+        h('span', { class: 'msk', text: l.detail || '—' }),
+        l.user || '—'
+      ];
+    });
+    host.appendChild(ptable(['时间', '动作', '对象', '对象名称', '变更内容', '操作人'], rows));
+    if (list.length > 300) host.appendChild(h('div', { class: 'hint', text: '只显示最近 300 条，共 ' + list.length + ' 条符合条件。要全量请点「导出 CSV」。' }));
+  }
+  paint();
+}
+
 /* SECTION: boot */
 var bootView = (location.hash || '').replace('#', '');
 for (var bi = 0; bi < VIEWS.length; bi++) {
@@ -6432,6 +6895,7 @@ initEnhance();
 renderTabs();
 render();
 pushHistory(state);
+try { lastSnap = snapItems(); } catch (e) {}
 pullCloud().then(function (ok) {
   booted = true;
   render();
