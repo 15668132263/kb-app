@@ -1404,7 +1404,8 @@ function logAct(act, kind, label, detail){ logPush(act, kind, label, detail); }
 var LOG_FIELDS = {
   shop: { name: '店铺名称', platform: '平台', entityName: '主体', regPhone: '注册号', withdrawPhone: '提现号',
     idNo: '证件号', bankCard: '银行卡', email: '邮箱', alipay: '支付宝', workstation: '工位',
-    note: '备注', opStatus: '运营状态', category: '主营类目', openDate: '开店时间', shopId: '店铺ID' },
+    note: '备注', opStatus: '运营状态', category: '主营类目', openDate: '开店时间', shopId: '店铺ID',
+    deposit: '保证金', rating: '店铺评分', serviceProvider: '服务商', taxType: '纳税类型' },
   acc: { name: '子账号', phone: '手机号', holder: '号主', realName: '实名', seat: '坐席', email: '邮箱', note: '备注' },
   dev: { name: '手机名称', brand: '机型', sim1: '卡1', sim2: '卡2', owner: '归属人', status: '状态', note: '备注',
     sim1Plan: '卡1套餐', sim1Fee: '卡1月租', sim1Extra: '卡1副卡宽带',
@@ -1426,7 +1427,16 @@ function snapVals(o, keys){
 function snapItems(){
   var out = [];
   function add(key, kindEn, kind, label, o, parent){
-    var keys = Object.keys(LOG_FIELDS[kindEn]);
+    /* 不只看映射表里的字段：对象上所有字段都参与比对，映射表里没有的直接用英文字段名，
+       否则像「店铺评分 rating」这种没登记的字段改了也检测不到 */
+    var map = LOG_FIELDS[kindEn] || {}, keys = [];
+    Object.keys(o).forEach(function (k) {
+      if (k === 'accounts' || k === 'id' || k.charAt(0) === '_') return;
+      if (Object.prototype.toString.call(o[k]) === '[object Object]') return;
+      if (Object.prototype.toString.call(o[k]) === '[object Array]') return;
+      keys.push(k);
+    });
+    Object.keys(map).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     out.push({ key: key, parent: parent || '', kindEn: kindEn, kind: kind, label: label,
       sig: snapSig(o, keys), vals: snapVals(o, keys) });
   }
@@ -1478,9 +1488,11 @@ function snapDiff(before, after){
   });
   changed.forEach(function (pair) {
     var b = pair[0].vals, a = pair[1].vals, map = LOG_FIELDS[pair[1].kindEn] || {}, parts = [];
-    Object.keys(map).forEach(function (k) {
+    var keys = Object.keys(a);
+    Object.keys(b).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+    keys.forEach(function (k) {
       var bv = b[k] === undefined ? '' : b[k], av = a[k] === undefined ? '' : a[k];
-      if (bv !== av) parts.push(map[k] + '：' + shortVal(bv) + ' → ' + shortVal(av));
+      if (bv !== av) parts.push((map[k] || k) + '：' + shortVal(bv) + ' → ' + shortVal(av));
     });
     if (!parts.length) return;
     var more = parts.length > 3 ? '　等 ' + parts.length + ' 项' : '';
